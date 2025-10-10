@@ -2,6 +2,7 @@ package com.bank.cardsystem.service;
 
 import com.bank.cardsystem.entity.Card;
 import com.bank.cardsystem.entity.User;
+import com.bank.cardsystem.exception.CardNotFoundException;
 import com.bank.cardsystem.repository.CardRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -20,7 +21,7 @@ public class CardService {
 
     public Card getCardByNumber(String number) {
         return cardRepository.findByNumber(number)
-                .orElseThrow(() -> new IllegalArgumentException("Card not found"));
+                .orElseThrow(() -> new CardNotFoundException("Card not found"));
     }
 
     public Card updateBalance(String number, BigDecimal amountToAdd) {

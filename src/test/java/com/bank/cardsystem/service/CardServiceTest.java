@@ -3,6 +3,7 @@ package com.bank.cardsystem.service;
 import com.bank.cardsystem.entity.Card;
 import com.bank.cardsystem.entity.CardStatus;
 import com.bank.cardsystem.entity.User;
+import com.bank.cardsystem.exception.CardNotFoundException;
 import com.bank.cardsystem.repository.CardRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -62,7 +63,7 @@ class CardServiceTest {
     void shouldThrowWhenCardNotFound() {
         when(cardRepository.findByNumber("0000")).thenReturn(Optional.empty());
 
-        assertThrows(IllegalArgumentException.class, () -> cardService.getCardByNumber("0000"));
+        assertThrows(CardNotFoundException.class, () -> cardService.getCardByNumber("0000"));
     }
 
     @Test
