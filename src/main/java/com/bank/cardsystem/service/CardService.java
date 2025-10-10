@@ -15,7 +15,9 @@ import java.util.List;
 public class CardService {
     private final CardRepository cardRepository;
 
-    public List<Card> getCardsByUser(User user) {
+    public List<Card> getCardsByUserId(Long userId) {
+        User user = new User();
+        user.setId(userId);
         return cardRepository.findByUser(user);
     }
 

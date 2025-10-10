@@ -50,13 +50,31 @@ class CardServiceTest {
 
     @Test
     void shouldReturnCardsByUser() {
-        when(cardRepository.findByUser(user)).thenReturn(List.of(card));
+        // Подготавливаем пользователя и карту
+        User testUser = new User();
+        testUser.setId(1L);
+        testUser.setUsername("bob");
 
-        List<Card> cards = cardService.getCardsByUser(user);
+        Card card = new Card();
+        card.setId(1L);
+        card.setOwner("bob");
+        card.setNumber("1111-2222-3333-4444");
+        card.setUser(testUser);
 
-        assertThat(cards).hasSize(1);
-        assertThat(cards.get(0).getOwner()).isEqualTo("bob");
-        verify(cardRepository, times(1)).findByUser(user);
+        when(cardRepository.findByUser(argThat(u -> u.getId().equals(1L))))
+                .thenReturn(List.of(card));
+
+        List<Card> cards = cardService.getCardsByUserId(1L);
+
+        assertThat(cards)
+                .hasSize(1)
+                .allSatisfy(c -> {
+                    assertThat(c.getOwner()).isEqualTo("bob");
+                    assertThat(c.getNumber()).isEqualTo("1111-2222-3333-4444");
+                });
+
+        verify(cardRepository, times(1))
+                .findByUser(argThat(u -> u.getId().equals(1L)));
     }
 
     @Test
