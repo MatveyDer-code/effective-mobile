@@ -2,8 +2,11 @@ package com.bank.cardsystem.controller;
 
 import com.bank.cardsystem.dto.CardDto;
 import com.bank.cardsystem.entity.Card;
+import com.bank.cardsystem.exception.CardNotFoundException;
 import com.bank.cardsystem.service.CardService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -16,12 +19,21 @@ public class CardController {
     private final CardService cardService;
 
     @GetMapping
-    public List<CardDto> getCardsByUser(@RequestParam("userId") Long userId) {
-        return cardService.getCardsByUserId(userId);
+    public ResponseEntity<List<CardDto>> getCardsByUser(@RequestParam Long userId) {
+        List<CardDto> cards = cardService.getCardsByUserId(userId);
+        if (cards.isEmpty()) {
+            return ResponseEntity.noContent().build();
+        }
+        return ResponseEntity.ok(cards);
     }
 
     @GetMapping("/{number}")
-    public CardDto getCardByNumber(@PathVariable String number) {
-        return cardService.getCardByNumberDto(number);
+    public ResponseEntity<CardDto> getCardByNumber(@PathVariable String number) {
+        try {
+            CardDto card = cardService.getCardByNumberDto(number);
+            return ResponseEntity.ok(card);
+        } catch (CardNotFoundException ex) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        }
     }
 }

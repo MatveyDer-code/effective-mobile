@@ -1,6 +1,7 @@
 package com.bank.cardsystem.controller;
 
 import com.bank.cardsystem.dto.CardDto;
+import com.bank.cardsystem.exception.CardNotFoundException;
 import com.bank.cardsystem.service.CardService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,28 +35,47 @@ class CardControllerTest {
     void setUp() {
         MockitoAnnotations.openMocks(this);
 
-        card1 = new CardDto("1111-2222-3333-4444", "alice", new BigDecimal("5000"), "ACTIVE");
-        card2 = new CardDto("5555-6666-7777-8888", "alice", new BigDecimal("15000"), "ACTIVE");
+        card1 = new CardDto("**** **** **** 4444", "alice", new BigDecimal("5000"), "ACTIVE");
+        card2 = new CardDto("**** **** **** 8888", "alice", new BigDecimal("15000"), "ACTIVE");
     }
 
     @Test
     void shouldReturnCardsForUser() throws Exception {
         when(cardService.getCardsByUserId(1L)).thenReturn(List.of(card1, card2));
 
-        mockMvc.perform(get("/api/cards")
-                        .param("userId", "1"))
-                .andExpect(status().isOk())
+        mockMvc.perform(get("/api/cards").param("userId", "1"))
+                .andExpect(status().isOk()) // проверяем статус 200 OK
                 .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[0].number").value("1111-2222-3333-4444"))
-                .andExpect(jsonPath("$[1].number").value("5555-6666-7777-8888"));
+                .andExpect(jsonPath("$[0].number").value("**** **** **** 4444"))
+                .andExpect(jsonPath("$[1].number").value("**** **** **** 8888"))
+                .andExpect(jsonPath("$[0].owner").value("alice"))
+                .andExpect(jsonPath("$[1].owner").value("alice"));
+    }
+
+    @Test
+    void shouldReturnNoContentWhenUserHasNoCards() throws Exception {
+        when(cardService.getCardsByUserId(2L)).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/cards").param("userId", "2"))
+                .andExpect(status().isNoContent());
     }
 
     @Test
     void shouldReturnCardByNumber() throws Exception {
-        when(cardService.getCardByNumberDto("1111-2222-3333-4444")).thenReturn(card1);
+        when(cardService.getCardByNumberDto("**** **** **** 4444")).thenReturn(card1);
 
-        mockMvc.perform(get("/api/cards/1111-2222-3333-4444"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.owner").value("alice"));
+        mockMvc.perform(get("/api/cards/**** **** **** 4444"))
+                .andExpect(status().isOk()) // проверяем статус 200 OK
+                .andExpect(jsonPath("$.owner").value("alice"))
+                .andExpect(jsonPath("$.number").value("**** **** **** 4444"));
+    }
+
+    @Test
+    void shouldReturnNotFoundForUnknownCard() throws Exception {
+        when(cardService.getCardByNumberDto("9999-9999-9999-9999"))
+                .thenThrow(new CardNotFoundException("Card not found"));
+
+        mockMvc.perform(get("/api/cards/9999-9999-9999-9999"))
+                .andExpect(status().isNotFound());
     }
 }
