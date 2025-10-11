@@ -1,5 +1,6 @@
 package com.bank.cardsystem.service;
 
+import com.bank.cardsystem.dto.CardDto;
 import com.bank.cardsystem.entity.Card;
 import com.bank.cardsystem.entity.CardStatus;
 import com.bank.cardsystem.entity.User;
@@ -50,7 +51,6 @@ class CardServiceTest {
 
     @Test
     void shouldReturnCardsByUser() {
-        // Подготавливаем пользователя и карту
         User testUser = new User();
         testUser.setId(1L);
         testUser.setUsername("bob");
@@ -60,17 +60,19 @@ class CardServiceTest {
         card.setOwner("bob");
         card.setNumber("1111-2222-3333-4444");
         card.setUser(testUser);
+        card.setStatus(CardStatus.ACTIVE);
+        card.setBalance(BigDecimal.valueOf(5000));
 
         when(cardRepository.findByUser(argThat(u -> u.getId().equals(1L))))
                 .thenReturn(List.of(card));
 
-        List<Card> cards = cardService.getCardsByUserId(1L);
+        List<CardDto> cards = cardService.getCardsByUserId(1L);
 
         assertThat(cards)
                 .hasSize(1)
                 .allSatisfy(c -> {
-                    assertThat(c.getOwner()).isEqualTo("bob");
-                    assertThat(c.getNumber()).isEqualTo("1111-2222-3333-4444");
+                    assertThat(c.owner()).isEqualTo("bob");
+                    assertThat(c.number()).isEqualTo("**** **** **** 4444");
                 });
 
         verify(cardRepository, times(1))
@@ -81,18 +83,22 @@ class CardServiceTest {
     void shouldThrowWhenCardNotFound() {
         when(cardRepository.findByNumber("0000")).thenReturn(Optional.empty());
 
-        assertThrows(CardNotFoundException.class, () -> cardService.getCardByNumber("0000"));
+        assertThrows(CardNotFoundException.class, () -> cardService.getCardByNumberDto("0000"));
     }
 
     @Test
     void shouldUpdateCardBalance() {
         when(cardRepository.findByNumber(card.getNumber())).thenReturn(Optional.of(card));
-        when(cardRepository.save(any(Card.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(cardRepository.save(argThat(c ->
+                c.getUser() != null &&
+                        c.getUser().getUsername().equals("bob") &&
+                        c.getNumber().equals(card.getNumber())
+        ))).thenAnswer(inv -> inv.getArgument(0));
 
-        Card updated = cardService.updateBalance(card.getNumber(), BigDecimal.valueOf(2000));
+        CardDto updated = cardService.updateBalance(card.getNumber(), BigDecimal.valueOf(2000));
 
-        assertThat(updated.getBalance()).isEqualTo(BigDecimal.valueOf(7000));
-        verify(cardRepository).save(updated);
+        assertThat(updated.balance()).isEqualTo(BigDecimal.valueOf(7000));
+        verify(cardRepository).save(argThat(c -> c.getBalance().equals(BigDecimal.valueOf(7000))));
     }
 
     @Test
