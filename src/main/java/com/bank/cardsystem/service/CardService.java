@@ -13,6 +13,8 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.util.List;
 
+import static com.bank.cardsystem.util.CardMaskUtil.maskNumber;
+
 @Service
 @RequiredArgsConstructor
 public class CardService {
@@ -72,7 +74,4 @@ public class CardService {
         );
     }
 
-    private String maskNumber(String number) {
-        return "**** **** **** " + number.substring(number.length() - 4);
-    }
 }
