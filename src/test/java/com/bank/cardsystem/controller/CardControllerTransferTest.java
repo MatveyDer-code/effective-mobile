@@ -3,6 +3,7 @@ package com.bank.cardsystem.controller;
 import com.bank.cardsystem.dto.CardTransferRequest;
 import com.bank.cardsystem.exception.CardNotFoundException;
 import com.bank.cardsystem.service.CardService;
+import com.bank.cardsystem.service.UserService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,6 +32,9 @@ class CardControllerTransferTest {
 
     @MockitoBean
     private CardService cardService;
+
+    @MockitoBean
+    private UserService userService;
 
     @Autowired
     private ObjectMapper objectMapper;

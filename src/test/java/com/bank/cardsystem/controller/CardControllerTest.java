@@ -3,6 +3,7 @@ package com.bank.cardsystem.controller;
 import com.bank.cardsystem.dto.CardDto;
 import com.bank.cardsystem.exception.CardNotFoundException;
 import com.bank.cardsystem.service.CardService;
+import com.bank.cardsystem.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockitoAnnotations;
@@ -28,6 +29,9 @@ class CardControllerTest {
 
     @MockitoBean
     private CardService cardService;
+
+    @MockitoBean
+    private UserService userService;
 
     private CardDto card1, card2;
 
@@ -72,10 +76,10 @@ class CardControllerTest {
 
     @Test
     void shouldReturnNotFoundForUnknownCard() throws Exception {
-        when(cardService.getCardByNumberDto("9999-9999-9999-9999"))
+        when(cardService.getCardByNumberDto("9999999999999999"))
                 .thenThrow(new CardNotFoundException("Card not found"));
 
-        mockMvc.perform(get("/api/cards/9999-9999-9999-9999"))
+        mockMvc.perform(get("/api/cards/9999999999999999"))
                 .andExpect(status().isNotFound());
     }
 }

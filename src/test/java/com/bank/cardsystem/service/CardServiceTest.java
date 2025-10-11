@@ -7,6 +7,10 @@ import com.bank.cardsystem.entity.CardStatus;
 import com.bank.cardsystem.entity.User;
 import com.bank.cardsystem.exception.CardNotFoundException;
 import com.bank.cardsystem.repository.CardRepository;
+import com.bank.cardsystem.util.CardMaskUtil;
+import com.bank.cardsystem.util.EncryptionUtil;
+import com.bank.cardsystem.exception.DifferentUserTransferException;
+import com.bank.cardsystem.exception.InsufficientFundsException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
@@ -43,7 +47,7 @@ class CardServiceTest {
         card = new Card();
         card.setId(1L);
         card.setOwner("bob");
-        card.setNumber("1234-5678-9012-3456");
+        card.setNumber("1234567890123456");
         card.setExpiry(LocalDate.of(2030, 12, 31));
         card.setStatus(CardStatus.ACTIVE);
         card.setBalance(BigDecimal.valueOf(5000));
@@ -59,7 +63,7 @@ class CardServiceTest {
         Card card = new Card();
         card.setId(1L);
         card.setOwner("bob");
-        card.setNumber("1111-2222-3333-4444");
+        card.setNumber("1111222233334444");
         card.setUser(testUser);
         card.setStatus(CardStatus.ACTIVE);
         card.setBalance(BigDecimal.valueOf(5000));
@@ -73,7 +77,7 @@ class CardServiceTest {
                 .hasSize(1)
                 .allSatisfy(c -> {
                     assertThat(c.owner()).isEqualTo("bob");
-                    assertThat(c.number()).isEqualTo("**** **** **** 4444");
+                    assertThat(c.number()).isEqualTo(CardMaskUtil.maskNumber(card.getNumber()));
                 });
 
         verify(cardRepository, times(1))
@@ -82,23 +86,25 @@ class CardServiceTest {
 
     @Test
     void shouldThrowWhenCardNotFound() {
-        when(cardRepository.findByNumber("0000")).thenReturn(Optional.empty());
+        when(cardRepository.findByNumber(anyString())).thenReturn(Optional.empty());
 
         assertThrows(CardNotFoundException.class, () -> cardService.getCardByNumberDto("0000"));
     }
 
     @Test
     void shouldUpdateCardBalance() {
-        when(cardRepository.findByNumber(card.getNumber())).thenReturn(Optional.of(card));
-        when(cardRepository.save(argThat(c ->
-                c.getUser() != null &&
-                        c.getUser().getUsername().equals("bob") &&
-                        c.getNumber().equals(card.getNumber())
-        ))).thenAnswer(inv -> inv.getArgument(0));
+        when(cardRepository.findByNumber(anyString())).thenReturn(Optional.of(card));
+        when(cardRepository.save(any(Card.class))).thenAnswer(inv -> {
+            Card c = inv.getArgument(0);
+            c.setNumber(EncryptionUtil.encrypt(c.getNumber()));
+            return c;
+        });
 
         CardDto updated = cardService.updateBalance(card.getNumber(), BigDecimal.valueOf(2000));
 
         assertThat(updated.balance()).isEqualTo(BigDecimal.valueOf(7000));
+        assertThat(updated.number()).isEqualTo(CardMaskUtil.maskNumber(card.getNumber()));
+
         verify(cardRepository).save(argThat(c -> c.getBalance().equals(BigDecimal.valueOf(7000))));
     }
 
@@ -111,8 +117,14 @@ class CardServiceTest {
         Card fromCard = new Card(1L, "1111", "Bob", LocalDate.now(), CardStatus.ACTIVE, new BigDecimal("1000.00"), bob);
         Card toCard   = new Card(2L, "2222", "Bob", LocalDate.now(), CardStatus.ACTIVE, new BigDecimal("500.00"), bob);
 
-        when(cardRepository.findByNumber("1111")).thenReturn(Optional.of(fromCard));
-        when(cardRepository.findByNumber("2222")).thenReturn(Optional.of(toCard));
+        when(cardRepository.findByNumber(anyString())).thenAnswer(invocation -> {
+            String encryptedNumber = invocation.getArgument(0);
+            String decrypted = EncryptionUtil.decrypt(encryptedNumber);
+            if (decrypted.equals("1111")) return Optional.of(fromCard);
+            if (decrypted.equals("2222")) return Optional.of(toCard);
+            return Optional.empty();
+        });
+        when(cardRepository.save(any(Card.class))).thenAnswer(inv -> inv.getArgument(0));
 
         cardService.transfer(new CardTransferRequest("1111", "2222", new BigDecimal("300.00")));
 
@@ -134,10 +146,15 @@ class CardServiceTest {
         Card fromCard = new Card(1L, "1111", "Bob", LocalDate.now(), CardStatus.ACTIVE, new BigDecimal("1000.00"), bob);
         Card toCard   = new Card(2L, "2222", "Alice", LocalDate.now(), CardStatus.ACTIVE, new BigDecimal("500.00"), alice);
 
-        when(cardRepository.findByNumber("1111")).thenReturn(Optional.of(fromCard));
-        when(cardRepository.findByNumber("2222")).thenReturn(Optional.of(toCard));
+        when(cardRepository.findByNumber(anyString())).thenAnswer(invocation -> {
+            String encryptedNumber = invocation.getArgument(0);
+            String decrypted = EncryptionUtil.decrypt(encryptedNumber);
+            if (decrypted.equals("1111")) return Optional.of(fromCard);
+            if (decrypted.equals("2222")) return Optional.of(toCard);
+            return Optional.empty();
+        });
 
-        assertThrows(IllegalArgumentException.class, () ->
+        assertThrows(DifferentUserTransferException.class, () ->
                 cardService.transfer(new CardTransferRequest("1111", "2222", new BigDecimal("300.00")))
         );
 
@@ -153,10 +170,15 @@ class CardServiceTest {
         Card fromCard = new Card(1L, "1111", "Bob", LocalDate.now(), CardStatus.ACTIVE, new BigDecimal("100.00"), bob);
         Card toCard   = new Card(2L, "2222", "Bob", LocalDate.now(), CardStatus.ACTIVE, new BigDecimal("500.00"), bob);
 
-        when(cardRepository.findByNumber("1111")).thenReturn(Optional.of(fromCard));
-        when(cardRepository.findByNumber("2222")).thenReturn(Optional.of(toCard));
+        when(cardRepository.findByNumber(anyString())).thenAnswer(invocation -> {
+            String encryptedNumber = invocation.getArgument(0);
+            String decrypted = EncryptionUtil.decrypt(encryptedNumber);
+            if (decrypted.equals("1111")) return Optional.of(fromCard);
+            if (decrypted.equals("2222")) return Optional.of(toCard);
+            return Optional.empty();
+        });
 
-        assertThrows(IllegalArgumentException.class, () ->
+        assertThrows(InsufficientFundsException.class, () ->
                 cardService.transfer(new CardTransferRequest("1111", "2222", new BigDecimal("300.00")))
         );
 

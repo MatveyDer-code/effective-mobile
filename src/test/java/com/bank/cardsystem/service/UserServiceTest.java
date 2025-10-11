@@ -31,6 +31,7 @@ class UserServiceTest {
         User user = new User();
         user.setId(1L);
         user.setUsername("alice");
+        user.setPassword("password123");
         user.setRole(Role.USER);
         when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
 
@@ -38,6 +39,10 @@ class UserServiceTest {
 
         assertNotNull(result);
         assertEquals("alice", result.getUsername());
+        assertNotNull(result.getPassword());
+        assertFalse(result.getPassword().isEmpty());
+        assertNotNull(result.getAuthorities());
+        assertFalse(result.getAuthorities().isEmpty());
     }
 
 
@@ -50,8 +55,14 @@ class UserServiceTest {
 
     @Test
     void shouldReturnAllUsers() {
-        User u1 = new User(); u1.setId(1L); u1.setUsername("alice");
-        User u2 = new User(); u2.setId(2L); u2.setUsername("bob");
+        User u1 = new User();
+        u1.setId(1L);
+        u1.setUsername("alice");
+        u1.setPassword("password123");
+        User u2 = new User();
+        u2.setId(2L);
+        u2.setUsername("bob");
+        u2.setPassword("password123");
 
         when(userRepository.findAllWithCards()).thenReturn(List.of(u1, u2));
 

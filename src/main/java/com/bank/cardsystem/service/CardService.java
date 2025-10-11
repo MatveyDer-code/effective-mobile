@@ -8,14 +8,14 @@ import com.bank.cardsystem.exception.CardNotFoundException;
 import com.bank.cardsystem.exception.DifferentUserTransferException;
 import com.bank.cardsystem.exception.InsufficientFundsException;
 import com.bank.cardsystem.repository.CardRepository;
+import com.bank.cardsystem.util.CardMaskUtil;
+import com.bank.cardsystem.util.EncryptionUtil;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.util.List;
-
-import static com.bank.cardsystem.util.CardMaskUtil.maskNumber;
 
 @Service
 @RequiredArgsConstructor
@@ -32,24 +32,26 @@ public class CardService {
     }
 
     public CardDto getCardByNumberDto(String number) {
-        Card card = cardRepository.findByNumber(number)
+        Card card = cardRepository.findByNumber(EncryptionUtil.encrypt(number))
                 .orElseThrow(() -> new CardNotFoundException("Card not found"));
+        card.setNumber(EncryptionUtil.decrypt(card.getNumber()));
         return toDto(card);
     }
 
     public CardDto updateBalance(String number, BigDecimal amountToAdd) {
-        Card card = cardRepository.findByNumber(number)
+        Card card = cardRepository.findByNumber(EncryptionUtil.encrypt(number))
                 .orElseThrow(() -> new CardNotFoundException("Card not found"));
         card.setBalance(card.getBalance().add(amountToAdd));
         Card saved = cardRepository.save(card);
+        saved.setNumber(EncryptionUtil.decrypt(saved.getNumber()));
         return toDto(saved);
     }
 
     @Transactional
     public void transfer(CardTransferRequest request) {
-        Card from = cardRepository.findByNumber(request.fromCard())
+        Card from = cardRepository.findByNumber(EncryptionUtil.encrypt(request.fromCard()))
                 .orElseThrow(() -> new CardNotFoundException("Source card not found"));
-        Card to = cardRepository.findByNumber(request.toCard())
+        Card to = cardRepository.findByNumber(EncryptionUtil.encrypt(request.toCard()))
                 .orElseThrow(() -> new CardNotFoundException("Target card not found"));
 
         if (!from.getUser().getId().equals(to.getUser().getId())) {
@@ -63,17 +65,27 @@ public class CardService {
         from.setBalance(from.getBalance().subtract(request.amount()));
         to.setBalance(to.getBalance().add(request.amount()));
 
+        from.setNumber(EncryptionUtil.encrypt(from.getNumber()));
+        to.setNumber(EncryptionUtil.encrypt(to.getNumber()));
         cardRepository.save(from);
         cardRepository.save(to);
+        from.setNumber(EncryptionUtil.decrypt(from.getNumber()));
+        to.setNumber(EncryptionUtil.decrypt(to.getNumber()));
     }
 
     private CardDto toDto(Card card) {
         return new CardDto(
-                maskNumber(card.getNumber()),
+                CardMaskUtil.maskNumber(card.getNumber()),
                 card.getOwner(),
                 card.getBalance(),
                 card.getStatus().name()
         );
     }
 
+    public Card saveCard(Card card) {
+        card.setNumber(EncryptionUtil.encrypt(card.getNumber()));
+        Card saved = cardRepository.save(card);
+        saved.setNumber(EncryptionUtil.decrypt(saved.getNumber()));
+        return saved;
+    }
 }
