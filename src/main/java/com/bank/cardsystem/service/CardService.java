@@ -4,6 +4,7 @@ import com.bank.cardsystem.entity.Card;
 import com.bank.cardsystem.entity.User;
 import com.bank.cardsystem.exception.CardNotFoundException;
 import com.bank.cardsystem.repository.CardRepository;
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -30,5 +31,25 @@ public class CardService {
         Card card = getCardByNumber(number);
         card.setBalance(card.getBalance().add(amountToAdd));
         return cardRepository.save(card);
+    }
+
+    @Transactional
+    public void transfer(String fromCardNumber, String toCardNumber, BigDecimal amount) {
+        Card from = getCardByNumber(fromCardNumber);
+        Card to = getCardByNumber(toCardNumber);
+
+        if (!from.getUser().getId().equals(to.getUser().getId())) {
+            throw new IllegalArgumentException("Перевод возможен только между картами одного пользователя");
+        }
+
+        if (from.getBalance().compareTo(amount) < 0) {
+            throw new IllegalArgumentException("Недостаточно средств для перевода");
+        }
+
+        from.setBalance(from.getBalance().subtract(amount));
+        to.setBalance(to.getBalance().add(amount));
+
+        cardRepository.save(from);
+        cardRepository.save(to);
     }
 }

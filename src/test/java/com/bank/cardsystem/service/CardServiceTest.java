@@ -94,4 +94,65 @@ class CardServiceTest {
         assertThat(updated.getBalance()).isEqualTo(BigDecimal.valueOf(7000));
         verify(cardRepository).save(updated);
     }
+
+    @Test
+    void transferShouldTransferMoneyBetweenUserCards() {
+        User bob = new User();
+        bob.setId(1L);
+        bob.setUsername("Bob");
+
+        Card fromCard = new Card(1L, "1111", "Bob", LocalDate.now(), CardStatus.ACTIVE, new BigDecimal("1000.00"), bob);
+        Card toCard   = new Card(2L, "2222", "Bob", LocalDate.now(), CardStatus.ACTIVE, new BigDecimal("500.00"), bob);
+
+        when(cardRepository.findByNumber("1111")).thenReturn(Optional.of(fromCard));
+        when(cardRepository.findByNumber("2222")).thenReturn(Optional.of(toCard));
+
+        cardService.transfer("1111", "2222", new BigDecimal("300.00"));
+
+        assertThat(fromCard.getBalance()).isEqualTo(new BigDecimal("700.00"));
+        assertThat(toCard.getBalance()).isEqualTo(new BigDecimal("800.00"));
+        verify(cardRepository, times(2)).save(any(Card.class));
+    }
+
+    @Test
+    void transferShouldThrowWhenCardsBelongToDifferentUsers() {
+        User bob = new User();
+        bob.setId(1L);
+        bob.setUsername("Bob");
+
+        User alice = new User();
+        alice.setId(2L);
+        alice.setUsername("Alice");
+
+        Card fromCard = new Card(1L, "1111", "Bob", LocalDate.now(), CardStatus.ACTIVE, new BigDecimal("1000.00"), bob);
+        Card toCard   = new Card(2L, "2222", "Alice", LocalDate.now(), CardStatus.ACTIVE, new BigDecimal("500.00"), alice);
+
+        when(cardRepository.findByNumber("1111")).thenReturn(Optional.of(fromCard));
+        when(cardRepository.findByNumber("2222")).thenReturn(Optional.of(toCard));
+
+        assertThrows(IllegalArgumentException.class, () ->
+                cardService.transfer("1111", "2222", new BigDecimal("300.00"))
+        );
+
+        verify(cardRepository, never()).save(any(Card.class));
+    }
+
+    @Test
+    void transferShouldThrowWhenNotEnoughBalance() {
+        User bob = new User();
+        bob.setId(1L);
+        bob.setUsername("Bob");
+
+        Card fromCard = new Card(1L, "1111", "Bob", LocalDate.now(), CardStatus.ACTIVE, new BigDecimal("100.00"), bob);
+        Card toCard   = new Card(2L, "2222", "Bob", LocalDate.now(), CardStatus.ACTIVE, new BigDecimal("500.00"), bob);
+
+        when(cardRepository.findByNumber("1111")).thenReturn(Optional.of(fromCard));
+        when(cardRepository.findByNumber("2222")).thenReturn(Optional.of(toCard));
+
+        assertThrows(IllegalArgumentException.class, () ->
+                cardService.transfer("1111", "2222", new BigDecimal("300.00"))
+        );
+
+        verify(cardRepository, never()).save(any(Card.class));
+    }
 }
