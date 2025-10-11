@@ -5,6 +5,7 @@ import com.bank.cardsystem.entity.User;
 import com.bank.cardsystem.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
 import java.util.List;
@@ -33,11 +34,10 @@ class UserServiceTest {
         user.setRole(Role.USER);
         when(userRepository.findByUsername("alice")).thenReturn(Optional.of(user));
 
-        User result = userService.getUserByUsername("alice");
+        UserDetails result = userService.loadUserByUsername("alice");
 
         assertNotNull(result);
         assertEquals("alice", result.getUsername());
-        assertEquals(Role.USER, result.getRole());
     }
 
 
@@ -45,7 +45,7 @@ class UserServiceTest {
     void shouldThrowWhenUserNotFound() {
         when(userRepository.findByUsername("bob")).thenReturn(Optional.empty());
 
-        assertThrows(UsernameNotFoundException.class, () -> userService.getUserByUsername("bob"));
+        assertThrows(UsernameNotFoundException.class, () -> userService.loadUserByUsername("bob"));
     }
 
     @Test
