@@ -1,6 +1,7 @@
 package com.bank.cardsystem.service;
 
 import com.bank.cardsystem.dto.CardDto;
+import com.bank.cardsystem.dto.CardTransferRequest;
 import com.bank.cardsystem.entity.Card;
 import com.bank.cardsystem.entity.User;
 import com.bank.cardsystem.exception.CardNotFoundException;
@@ -41,22 +42,22 @@ public class CardService {
     }
 
     @Transactional
-    public void transfer(String fromCardNumber, String toCardNumber, BigDecimal amount) {
-        Card from = cardRepository.findByNumber(fromCardNumber)
+    public void transfer(CardTransferRequest request) {
+        Card from = cardRepository.findByNumber(request.fromCard())
                 .orElseThrow(() -> new CardNotFoundException("Source card not found"));
-        Card to = cardRepository.findByNumber(toCardNumber)
+        Card to = cardRepository.findByNumber(request.toCard())
                 .orElseThrow(() -> new CardNotFoundException("Target card not found"));
 
         if (!from.getUser().getId().equals(to.getUser().getId())) {
             throw new IllegalArgumentException("Перевод возможен только между картами одного пользователя");
         }
 
-        if (from.getBalance().compareTo(amount) < 0) {
+        if (from.getBalance().compareTo(request.amount()) < 0) {
             throw new IllegalArgumentException("Недостаточно средств для перевода");
         }
 
-        from.setBalance(from.getBalance().subtract(amount));
-        to.setBalance(to.getBalance().add(amount));
+        from.setBalance(from.getBalance().subtract(request.amount()));
+        to.setBalance(to.getBalance().add(request.amount()));
 
         cardRepository.save(from);
         cardRepository.save(to);

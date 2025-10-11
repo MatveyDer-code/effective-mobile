@@ -1,7 +1,6 @@
 package com.bank.cardsystem.controller;
 
 import com.bank.cardsystem.dto.CardDto;
-import com.bank.cardsystem.entity.Card;
 import com.bank.cardsystem.exception.CardNotFoundException;
 import com.bank.cardsystem.service.CardService;
 import lombok.RequiredArgsConstructor;

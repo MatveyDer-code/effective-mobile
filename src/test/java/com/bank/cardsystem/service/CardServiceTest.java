@@ -1,6 +1,7 @@
 package com.bank.cardsystem.service;
 
 import com.bank.cardsystem.dto.CardDto;
+import com.bank.cardsystem.dto.CardTransferRequest;
 import com.bank.cardsystem.entity.Card;
 import com.bank.cardsystem.entity.CardStatus;
 import com.bank.cardsystem.entity.User;
@@ -113,7 +114,7 @@ class CardServiceTest {
         when(cardRepository.findByNumber("1111")).thenReturn(Optional.of(fromCard));
         when(cardRepository.findByNumber("2222")).thenReturn(Optional.of(toCard));
 
-        cardService.transfer("1111", "2222", new BigDecimal("300.00"));
+        cardService.transfer(new CardTransferRequest("1111", "2222", new BigDecimal("300.00")));
 
         assertThat(fromCard.getBalance()).isEqualTo(new BigDecimal("700.00"));
         assertThat(toCard.getBalance()).isEqualTo(new BigDecimal("800.00"));
@@ -137,7 +138,7 @@ class CardServiceTest {
         when(cardRepository.findByNumber("2222")).thenReturn(Optional.of(toCard));
 
         assertThrows(IllegalArgumentException.class, () ->
-                cardService.transfer("1111", "2222", new BigDecimal("300.00"))
+                cardService.transfer(new CardTransferRequest("1111", "2222", new BigDecimal("300.00")))
         );
 
         verify(cardRepository, never()).save(any(Card.class));
@@ -156,7 +157,7 @@ class CardServiceTest {
         when(cardRepository.findByNumber("2222")).thenReturn(Optional.of(toCard));
 
         assertThrows(IllegalArgumentException.class, () ->
-                cardService.transfer("1111", "2222", new BigDecimal("300.00"))
+                cardService.transfer(new CardTransferRequest("1111", "2222", new BigDecimal("300.00")))
         );
 
         verify(cardRepository, never()).save(any(Card.class));
