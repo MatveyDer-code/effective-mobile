@@ -1,6 +1,7 @@
 package com.bank.cardsystem.controller;
 
 import com.bank.cardsystem.dto.CardDto;
+import com.bank.cardsystem.dto.CardTransferRequest;
 import com.bank.cardsystem.exception.CardNotFoundException;
 import com.bank.cardsystem.service.CardService;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +34,18 @@ public class CardController {
             return ResponseEntity.ok(card);
         } catch (CardNotFoundException ex) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        }
+    }
+
+    @PostMapping("/transfer")
+    public ResponseEntity<Void> transfer(@RequestBody CardTransferRequest request) {
+        try {
+            cardService.transfer(request);
+            return ResponseEntity.ok().build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().build();
+        } catch (CardNotFoundException e) {
+            return ResponseEntity.notFound().build();
         }
     }
 }
