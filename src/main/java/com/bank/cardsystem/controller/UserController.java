@@ -3,6 +3,7 @@ package com.bank.cardsystem.controller;
 import com.bank.cardsystem.entity.User;
 import com.bank.cardsystem.service.UserService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -20,7 +21,7 @@ public class UserController {
     }
 
     @GetMapping("/{username}")
-    public User getUserByUsername(@PathVariable String username) {
-        return userService.getUserByUsername(username);
+    public UserDetails getUserByUsername(@PathVariable String username) {
+        return userService.loadUserByUsername(username);
     }
 }
