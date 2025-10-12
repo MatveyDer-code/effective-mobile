@@ -64,11 +64,11 @@ class UserServiceTest {
         u2.setUsername("bob");
         u2.setPassword("password123");
 
-        when(userRepository.findAllWithCards()).thenReturn(List.of(u1, u2));
+        when(userRepository.findAll()).thenReturn(List.of(u1, u2));
 
         List<User> users = userService.getAllUsers();
 
         assertEquals(2, users.size());
-        verify(userRepository).findAllWithCards();
+        verify(userRepository).findAll();
     }
 }

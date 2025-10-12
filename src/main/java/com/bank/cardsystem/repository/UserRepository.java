@@ -10,7 +10,7 @@ import java.util.Optional;
 public interface UserRepository extends JpaRepository<User, Long> {
 
     @EntityGraph(attributePaths = "cards")
-    List<User> findAllWithCards();
+    List<User> findAll();
 
     Optional<User> findByUsername(String username);
 }

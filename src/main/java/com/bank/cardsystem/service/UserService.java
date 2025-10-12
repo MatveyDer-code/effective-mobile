@@ -30,6 +30,6 @@ public class UserService implements UserDetailsService {
     }
 
     public List<User> getAllUsers() {
-        return userRepository.findAllWithCards();
+        return userRepository.findAll();
     }
 }
