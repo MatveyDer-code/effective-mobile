@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <changeSet id="002-add-card-number-hash" author="matvey">
+        <comment>Добавление хэша номера карты для детерминированного поиска и уникальности</comment>
+
+        <addColumn tableName="cards">
+            <column name="number_hash" type="VARCHAR(64)">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+
+        <createIndex indexName="idx_cards_number_hash" tableName="cards" unique="true">
+            <column name="number_hash"/>
+        </createIndex>
+
+    </changeSet>
+</databaseChangeLog>

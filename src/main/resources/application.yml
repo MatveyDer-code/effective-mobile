@@ -8,7 +8,7 @@ spring:
         dialect: org.hibernate.dialect.PostgreSQLDialect
     show-sql: false
   liquibase:
-    change-log: classpath:db/changelog/001-init.xml
+    change-log: classpath:db/changelog/002-add-card-number-hash.xml
   profiles:
     active: dev
 
