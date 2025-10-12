@@ -10,5 +10,5 @@ import java.util.Optional;
 public interface CardRepository extends JpaRepository<Card, Long> {
 
     List<Card> findByUser(User user);
-    Optional<Card> findByNumber(String number);
+    Optional<Card> findByNumberHash(String number);
 }

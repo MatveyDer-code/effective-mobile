@@ -32,14 +32,17 @@ public class CardService {
     }
 
     public CardDto getCardByNumberDto(String number) {
-        Card card = cardRepository.findByNumber(EncryptionUtil.encrypt(number))
+        String hash = DigestUtils.sha256Hex(number);
+
+        Card card = cardRepository.findByNumberHash(hash)
                 .orElseThrow(() -> new CardNotFoundException("Card not found"));
+
         card.setNumber(EncryptionUtil.decrypt(card.getNumber()));
         return toDto(card);
     }
 
     public CardDto updateBalance(String number, BigDecimal amountToAdd) {
-        Card card = cardRepository.findByNumber(EncryptionUtil.encrypt(number))
+        Card card = cardRepository.findByNumberHash(EncryptionUtil.encrypt(number))
                 .orElseThrow(() -> new CardNotFoundException("Card not found"));
         card.setBalance(card.getBalance().add(amountToAdd));
         Card saved = cardRepository.save(card);
@@ -49,9 +52,12 @@ public class CardService {
 
     @Transactional
     public void transfer(CardTransferRequest request) {
-        Card from = cardRepository.findByNumber(EncryptionUtil.encrypt(request.fromCard()))
+        String fromHash = DigestUtils.sha256Hex(request.fromCard());
+        String toHash = DigestUtils.sha256Hex(request.toCard());
+
+        Card from = cardRepository.findByNumberHash(fromHash)
                 .orElseThrow(() -> new CardNotFoundException("Source card not found"));
-        Card to = cardRepository.findByNumber(EncryptionUtil.encrypt(request.toCard()))
+        Card to = cardRepository.findByNumberHash(toHash)
                 .orElseThrow(() -> new CardNotFoundException("Target card not found"));
 
         if (!from.getUser().getId().equals(to.getUser().getId())) {
@@ -82,13 +88,13 @@ public class CardService {
         );
     }
 
-    public Card saveCard(Card card) {
-        card.setNumber(EncryptionUtil.encrypt(card.getNumber()));
+    public CardDto saveCard(Card card) {
+        String originalNumber = card.getNumber();
 
-        String hash = DigestUtils.sha256Hex(card.getNumber());
-        card.setNumberHash(hash);
+        card.setNumber(EncryptionUtil.encrypt(originalNumber));
+        card.setNumberHash(DigestUtils.sha256Hex(originalNumber));
+
         Card saved = cardRepository.save(card);
-        saved.setNumber(EncryptionUtil.decrypt(saved.getNumber()));
-        return saved;
+        return toDto(saved);
     }
 }

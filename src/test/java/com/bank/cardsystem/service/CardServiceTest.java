@@ -15,6 +15,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.mockito.MockedStatic;
+import org.apache.commons.codec.digest.DigestUtils;
 
 import org.junit.jupiter.api.function.Executable;
 import java.math.BigDecimal;
@@ -88,7 +89,7 @@ class CardServiceTest {
 
     @Test
     void shouldUpdateCardBalance() {
-        when(cardRepository.findByNumber(anyString())).thenReturn(Optional.of(card));
+        when(cardRepository.findByNumberHash(anyString())).thenReturn(Optional.of(card));
         when(cardRepository.save(any(Card.class))).thenAnswer(inv -> inv.getArgument(0));
 
         CardDto updated = cardService.updateBalance(card.getNumber(), BigDecimal.valueOf(2000));
@@ -101,7 +102,7 @@ class CardServiceTest {
 
     @Test
     void shouldThrowIfCardNotFoundOnUpdate() {
-        when(cardRepository.findByNumber(anyString())).thenReturn(Optional.empty());
+        when(cardRepository.findByNumberHash(anyString())).thenReturn(Optional.empty());
 
         Executable updateCall = () ->
                 cardService.updateBalance("9999", BigDecimal.valueOf(1000));
@@ -121,20 +122,14 @@ class CardServiceTest {
         to.setUser(user);
         to.setBalance(BigDecimal.valueOf(1000));
 
-        when(cardRepository.findByNumber(anyString()))
-                .thenAnswer(inv -> {
-                    String num = inv.getArgument(0);
-                    return num.contains("1111") ? Optional.of(from) : Optional.of(to);
-                });
+        when(cardRepository.findByNumberHash(DigestUtils.sha256Hex("1111222233334444"))).thenReturn(Optional.of(from));
+        when(cardRepository.findByNumberHash(DigestUtils.sha256Hex("5555666677778888"))).thenReturn(Optional.of(to));
+        when(cardRepository.save(any(Card.class))).thenAnswer(inv -> inv.getArgument(0));
 
         cardService.transfer(new CardTransferRequest("1111222233334444", "5555666677778888", BigDecimal.valueOf(2000)));
 
-        verify(cardRepository).save(argThat(c ->
-                c.getNumber().equals("1111222233334444") && c.getBalance().equals(BigDecimal.valueOf(3000))
-        ));
-        verify(cardRepository).save(argThat(c ->
-                c.getNumber().equals("5555666677778888") && c.getBalance().equals(BigDecimal.valueOf(3000))
-        ));
+        verify(cardRepository).save(argThat(c -> c.getNumber().equals("1111222233334444") && c.getBalance().equals(BigDecimal.valueOf(3000))));
+        verify(cardRepository).save(argThat(c -> c.getNumber().equals("5555666677778888") && c.getBalance().equals(BigDecimal.valueOf(3000))));
     }
 
     @Test
@@ -153,11 +148,8 @@ class CardServiceTest {
         to.setUser(otherUser);
         to.setBalance(BigDecimal.valueOf(1000));
 
-        when(cardRepository.findByNumber(anyString()))
-                .thenAnswer(inv -> {
-                    String num = inv.getArgument(0);
-                    return num.contains("1111") ? Optional.of(from) : Optional.of(to);
-                });
+        when(cardRepository.findByNumberHash(DigestUtils.sha256Hex("1111222233334444"))).thenReturn(Optional.of(from));
+        when(cardRepository.findByNumberHash(DigestUtils.sha256Hex("5555666677778888"))).thenReturn(Optional.of(to));
 
         Executable transferCall = () -> cardService.transfer(
                 new CardTransferRequest("1111222233334444", "5555666677778888", BigDecimal.valueOf(2000))
@@ -178,11 +170,8 @@ class CardServiceTest {
         to.setUser(user);
         to.setBalance(BigDecimal.valueOf(5000));
 
-        when(cardRepository.findByNumber(anyString()))
-                .thenAnswer(inv -> {
-                    String num = inv.getArgument(0);
-                    return num.contains("1111") ? Optional.of(from) : Optional.of(to);
-                });
+        when(cardRepository.findByNumberHash(DigestUtils.sha256Hex("1111222233334444"))).thenReturn(Optional.of(from));
+        when(cardRepository.findByNumberHash(DigestUtils.sha256Hex("5555666677778888"))).thenReturn(Optional.of(to));
 
         Executable transferCall = () ->
                 cardService.transfer(new CardTransferRequest(
@@ -198,11 +187,10 @@ class CardServiceTest {
     void shouldSaveCardAndReturnSavedEntity() {
         when(cardRepository.save(any(Card.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        Card saved = cardService.saveCard(card);
+        CardDto saved = cardService.saveCard(card);
 
         verify(cardRepository).save(any(Card.class));
-        assertThat(saved.getOwner()).isEqualTo(card.getOwner());
-        assertThat(saved.getBalance()).isEqualTo(card.getBalance());
-        assertThat(saved.getUser()).isEqualTo(card.getUser());
+        assertThat(saved.owner()).isEqualTo(card.getOwner());
+        assertThat(saved.balance()).isEqualTo(card.getBalance());
     }
 }
