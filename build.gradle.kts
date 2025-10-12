@@ -24,6 +24,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-validation")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.liquibase:liquibase-core")
+    implementation(libs.commons.codec)
     implementation(libs.springdoc.openapi)
     implementation(libs.jjwt.api)
 

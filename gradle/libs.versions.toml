@@ -1,6 +1,7 @@
 [versions]
 jjwt = "0.11.5"
 springdoc = "2.6.0"
+commons-codec = "1.19.0"
 
 
 [libraries]
@@ -9,3 +10,4 @@ jjwt-impl = { module = "io.jsonwebtoken:jjwt-impl", version.ref = "jjwt" }
 jjwt-jackson = { module = "io.jsonwebtoken:jjwt-jackson", version.ref = "jjwt" }
 
 springdoc-openapi = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
+commons-codec = { module = "commons-codec:commons-codec", version.ref = "commons-codec"}
