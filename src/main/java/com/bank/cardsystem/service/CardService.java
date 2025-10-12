@@ -97,4 +97,12 @@ public class CardService {
         Card saved = cardRepository.save(card);
         return toDto(saved);
     }
+
+    @Transactional
+    public void deleteCard(String number) {
+        String hash = DigestUtils.sha256Hex(number);
+        Card card = cardRepository.findByNumberHash(hash)
+                .orElseThrow(() -> new CardNotFoundException("Card not found"));
+        cardRepository.delete(card);
+    }
 }

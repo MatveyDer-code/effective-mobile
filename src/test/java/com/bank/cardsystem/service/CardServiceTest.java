@@ -11,10 +11,7 @@ import com.bank.cardsystem.util.EncryptionUtil;
 import org.junit.jupiter.api.*;
 import com.bank.cardsystem.exception.DifferentUserTransferException;
 import com.bank.cardsystem.exception.InsufficientFundsException;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
-import org.mockito.MockedStatic;
+import org.mockito.*;
 import org.apache.commons.codec.digest.DigestUtils;
 
 import org.junit.jupiter.api.function.Executable;
@@ -24,6 +21,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -192,5 +190,36 @@ class CardServiceTest {
         verify(cardRepository).save(any(Card.class));
         assertThat(saved.owner()).isEqualTo(card.getOwner());
         assertThat(saved.balance()).isEqualTo(card.getBalance());
+    }
+
+    @Test
+    void deleteCardExistingCardShouldDelete() {
+        String cardNumber = "1111222233334444";
+        String hash = DigestUtils.sha256Hex(cardNumber);
+        Card card = new Card();
+        card.setNumber(cardNumber);
+        card.setNumberHash(hash);
+
+        when(cardRepository.findByNumberHash(hash)).thenReturn(Optional.of(card));
+
+        cardService.deleteCard(cardNumber);
+
+        ArgumentCaptor<Card> captor = ArgumentCaptor.forClass(Card.class);
+        verify(cardRepository, times(1)).delete(captor.capture());
+        assertEquals(card, captor.getValue(), "Deleted card should match the found card");
+    }
+
+    @Test
+    void deleteCardNonExistingCardShouldThrow() {
+        String cardNumber = "5555666677778888";
+        String hash = DigestUtils.sha256Hex(cardNumber);
+
+        when(cardRepository.findByNumberHash(hash)).thenReturn(Optional.empty());
+
+        CardNotFoundException ex = assertThrows(CardNotFoundException.class,
+                () -> cardService.deleteCard(cardNumber));
+
+        assertEquals("Card not found", ex.getMessage());
+        verify(cardRepository, never()).delete(any());
     }
 }
