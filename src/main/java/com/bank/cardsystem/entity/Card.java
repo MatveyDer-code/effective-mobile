@@ -19,7 +19,10 @@ public class Card {
     private Long id;
 
     @Column(nullable = false, unique = true)
-    private String number; // позже добавим шифрование через AttributeConverter
+    private String number;
+
+    @Column(name = "number_hash", nullable = false, unique = true)
+    private String numberHash;
 
     @Column(nullable = false)
     private String owner;

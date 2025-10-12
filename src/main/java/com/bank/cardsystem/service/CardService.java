@@ -13,7 +13,7 @@ import com.bank.cardsystem.util.EncryptionUtil;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-
+import org.apache.commons.codec.digest.DigestUtils;
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -84,6 +84,9 @@ public class CardService {
 
     public Card saveCard(Card card) {
         card.setNumber(EncryptionUtil.encrypt(card.getNumber()));
+
+        String hash = DigestUtils.sha256Hex(card.getNumber());
+        card.setNumberHash(hash);
         Card saved = cardRepository.save(card);
         saved.setNumber(EncryptionUtil.decrypt(saved.getNumber()));
         return saved;
