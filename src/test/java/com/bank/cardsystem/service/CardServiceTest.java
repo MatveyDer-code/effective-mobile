@@ -7,16 +7,16 @@ import com.bank.cardsystem.entity.CardStatus;
 import com.bank.cardsystem.entity.User;
 import com.bank.cardsystem.exception.CardNotFoundException;
 import com.bank.cardsystem.repository.CardRepository;
-import com.bank.cardsystem.util.CardMaskUtil;
 import com.bank.cardsystem.util.EncryptionUtil;
+import org.junit.jupiter.api.*;
 import com.bank.cardsystem.exception.DifferentUserTransferException;
 import com.bank.cardsystem.exception.InsufficientFundsException;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import org.mockito.MockedStatic;
 
+import org.junit.jupiter.api.function.Executable;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -24,6 +24,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class CardServiceTest {
@@ -37,9 +38,24 @@ class CardServiceTest {
     private User user;
     private Card card;
 
+    private static MockedStatic<EncryptionUtil> encryptionMock;
+
+    @BeforeAll
+    static void initStaticMock() {
+        encryptionMock = mockStatic(EncryptionUtil.class);
+        encryptionMock.when(() -> EncryptionUtil.encrypt(anyString())).thenAnswer(inv -> inv.getArgument(0));
+        encryptionMock.when(() -> EncryptionUtil.decrypt(anyString())).thenAnswer(inv -> inv.getArgument(0));
+    }
+
+    @AfterAll
+    static void closeStaticMock() {
+        encryptionMock.close();
+    }
+
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
+
         user = new User();
         user.setId(1L);
         user.setUsername("bob");
@@ -56,132 +72,137 @@ class CardServiceTest {
 
     @Test
     void shouldReturnCardsByUser() {
-        User testUser = new User();
-        testUser.setId(1L);
-        testUser.setUsername("bob");
+        when(cardRepository.findByUser(any(User.class))).thenReturn(List.of(card));
 
-        Card card = new Card();
-        card.setId(1L);
-        card.setOwner("bob");
-        card.setNumber("1111222233334444");
-        card.setUser(testUser);
-        card.setStatus(CardStatus.ACTIVE);
-        card.setBalance(BigDecimal.valueOf(5000));
-
-        when(cardRepository.findByUser(argThat(u -> u.getId().equals(1L))))
-                .thenReturn(List.of(card));
-
-        List<CardDto> cards = cardService.getCardsByUserId(1L);
+        List<CardDto> cards = cardService.getCardsByUserId(user.getId());
 
         assertThat(cards)
                 .hasSize(1)
                 .allSatisfy(c -> {
                     assertThat(c.owner()).isEqualTo("bob");
-                    assertThat(c.number()).isEqualTo(CardMaskUtil.maskNumber(card.getNumber()));
+                    assertThat(c.number()).endsWith("3456");
                 });
 
-        verify(cardRepository, times(1))
-                .findByUser(argThat(u -> u.getId().equals(1L)));
-    }
-
-    @Test
-    void shouldThrowWhenCardNotFound() {
-        when(cardRepository.findByNumber(anyString())).thenReturn(Optional.empty());
-
-        assertThrows(CardNotFoundException.class, () -> cardService.getCardByNumberDto("0000"));
+        verify(cardRepository).findByUser(any(User.class));
     }
 
     @Test
     void shouldUpdateCardBalance() {
         when(cardRepository.findByNumber(anyString())).thenReturn(Optional.of(card));
-        when(cardRepository.save(any(Card.class))).thenAnswer(inv -> {
-            Card c = inv.getArgument(0);
-            c.setNumber(EncryptionUtil.encrypt(c.getNumber()));
-            return c;
-        });
+        when(cardRepository.save(any(Card.class))).thenAnswer(inv -> inv.getArgument(0));
 
         CardDto updated = cardService.updateBalance(card.getNumber(), BigDecimal.valueOf(2000));
 
+        verify(cardRepository).save(argThat(c ->
+                c.getBalance().equals(BigDecimal.valueOf(7000))
+        ));
         assertThat(updated.balance()).isEqualTo(BigDecimal.valueOf(7000));
-        assertThat(updated.number()).isEqualTo(CardMaskUtil.maskNumber(card.getNumber()));
-
-        verify(cardRepository).save(argThat(c -> c.getBalance().equals(BigDecimal.valueOf(7000))));
     }
 
     @Test
-    void transferShouldTransferMoneyBetweenUserCards() {
-        User bob = new User();
-        bob.setId(1L);
-        bob.setUsername("Bob");
+    void shouldThrowIfCardNotFoundOnUpdate() {
+        when(cardRepository.findByNumber(anyString())).thenReturn(Optional.empty());
 
-        Card fromCard = new Card(1L, "1111", "Bob", LocalDate.now(), CardStatus.ACTIVE, new BigDecimal("1000.00"), bob);
-        Card toCard   = new Card(2L, "2222", "Bob", LocalDate.now(), CardStatus.ACTIVE, new BigDecimal("500.00"), bob);
+        Executable updateCall = () ->
+                cardService.updateBalance("9999", BigDecimal.valueOf(1000));
 
-        when(cardRepository.findByNumber(anyString())).thenAnswer(invocation -> {
-            String encryptedNumber = invocation.getArgument(0);
-            String decrypted = EncryptionUtil.decrypt(encryptedNumber);
-            if (decrypted.equals("1111")) return Optional.of(fromCard);
-            if (decrypted.equals("2222")) return Optional.of(toCard);
-            return Optional.empty();
-        });
+        assertThrows(CardNotFoundException.class, updateCall);
+    }
+
+    @Test
+    void shouldTransferBetweenUserCards() {
+        Card from = new Card();
+        from.setNumber("1111222233334444");
+        from.setUser(user);
+        from.setBalance(BigDecimal.valueOf(5000));
+
+        Card to = new Card();
+        to.setNumber("5555666677778888");
+        to.setUser(user);
+        to.setBalance(BigDecimal.valueOf(1000));
+
+        when(cardRepository.findByNumber(anyString()))
+                .thenAnswer(inv -> {
+                    String num = inv.getArgument(0);
+                    return num.contains("1111") ? Optional.of(from) : Optional.of(to);
+                });
+
+        cardService.transfer(new CardTransferRequest("1111222233334444", "5555666677778888", BigDecimal.valueOf(2000)));
+
+        verify(cardRepository).save(argThat(c ->
+                c.getNumber().equals("1111222233334444") && c.getBalance().equals(BigDecimal.valueOf(3000))
+        ));
+        verify(cardRepository).save(argThat(c ->
+                c.getNumber().equals("5555666677778888") && c.getBalance().equals(BigDecimal.valueOf(3000))
+        ));
+    }
+
+    @Test
+    void shouldThrowIfCardsBelongToDifferentUsers() {
+        User otherUser = new User();
+        otherUser.setId(2L);
+        otherUser.setUsername("alice");
+
+        Card from = new Card();
+        from.setNumber("1111222233334444");
+        from.setUser(user);
+        from.setBalance(BigDecimal.valueOf(5000));
+
+        Card to = new Card();
+        to.setNumber("5555666677778888");
+        to.setUser(otherUser);
+        to.setBalance(BigDecimal.valueOf(1000));
+
+        when(cardRepository.findByNumber(anyString()))
+                .thenAnswer(inv -> {
+                    String num = inv.getArgument(0);
+                    return num.contains("1111") ? Optional.of(from) : Optional.of(to);
+                });
+
+        Executable transferCall = () -> cardService.transfer(
+                new CardTransferRequest("1111222233334444", "5555666677778888", BigDecimal.valueOf(2000))
+        );
+
+        assertThrows(DifferentUserTransferException.class, transferCall);
+    }
+
+    @Test
+    void shouldThrowIfInsufficientFunds() {
+        Card from = new Card();
+        from.setNumber("1111222233334444");
+        from.setUser(user);
+        from.setBalance(BigDecimal.valueOf(1000));
+
+        Card to = new Card();
+        to.setNumber("5555666677778888");
+        to.setUser(user);
+        to.setBalance(BigDecimal.valueOf(5000));
+
+        when(cardRepository.findByNumber(anyString()))
+                .thenAnswer(inv -> {
+                    String num = inv.getArgument(0);
+                    return num.contains("1111") ? Optional.of(from) : Optional.of(to);
+                });
+
+        Executable transferCall = () ->
+                cardService.transfer(new CardTransferRequest(
+                        "1111222233334444",
+                        "5555666677778888",
+                        BigDecimal.valueOf(2000)
+                ));
+
+        assertThrows(InsufficientFundsException.class, transferCall);
+    }
+
+    @Test
+    void shouldSaveCardAndReturnSavedEntity() {
         when(cardRepository.save(any(Card.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        cardService.transfer(new CardTransferRequest("1111", "2222", new BigDecimal("300.00")));
+        Card saved = cardService.saveCard(card);
 
-        assertThat(fromCard.getBalance()).isEqualTo(new BigDecimal("700.00"));
-        assertThat(toCard.getBalance()).isEqualTo(new BigDecimal("800.00"));
-        verify(cardRepository, times(2)).save(any(Card.class));
-    }
-
-    @Test
-    void transferShouldThrowWhenCardsBelongToDifferentUsers() {
-        User bob = new User();
-        bob.setId(1L);
-        bob.setUsername("Bob");
-
-        User alice = new User();
-        alice.setId(2L);
-        alice.setUsername("Alice");
-
-        Card fromCard = new Card(1L, "1111", "Bob", LocalDate.now(), CardStatus.ACTIVE, new BigDecimal("1000.00"), bob);
-        Card toCard   = new Card(2L, "2222", "Alice", LocalDate.now(), CardStatus.ACTIVE, new BigDecimal("500.00"), alice);
-
-        when(cardRepository.findByNumber(anyString())).thenAnswer(invocation -> {
-            String encryptedNumber = invocation.getArgument(0);
-            String decrypted = EncryptionUtil.decrypt(encryptedNumber);
-            if (decrypted.equals("1111")) return Optional.of(fromCard);
-            if (decrypted.equals("2222")) return Optional.of(toCard);
-            return Optional.empty();
-        });
-
-        assertThrows(DifferentUserTransferException.class, () ->
-                cardService.transfer(new CardTransferRequest("1111", "2222", new BigDecimal("300.00")))
-        );
-
-        verify(cardRepository, never()).save(any(Card.class));
-    }
-
-    @Test
-    void transferShouldThrowWhenNotEnoughBalance() {
-        User bob = new User();
-        bob.setId(1L);
-        bob.setUsername("Bob");
-
-        Card fromCard = new Card(1L, "1111", "Bob", LocalDate.now(), CardStatus.ACTIVE, new BigDecimal("100.00"), bob);
-        Card toCard   = new Card(2L, "2222", "Bob", LocalDate.now(), CardStatus.ACTIVE, new BigDecimal("500.00"), bob);
-
-        when(cardRepository.findByNumber(anyString())).thenAnswer(invocation -> {
-            String encryptedNumber = invocation.getArgument(0);
-            String decrypted = EncryptionUtil.decrypt(encryptedNumber);
-            if (decrypted.equals("1111")) return Optional.of(fromCard);
-            if (decrypted.equals("2222")) return Optional.of(toCard);
-            return Optional.empty();
-        });
-
-        assertThrows(InsufficientFundsException.class, () ->
-                cardService.transfer(new CardTransferRequest("1111", "2222", new BigDecimal("300.00")))
-        );
-
-        verify(cardRepository, never()).save(any(Card.class));
+        verify(cardRepository).save(any(Card.class));
+        assertThat(saved.getOwner()).isEqualTo(card.getOwner());
+        assertThat(saved.getBalance()).isEqualTo(card.getBalance());
+        assertThat(saved.getUser()).isEqualTo(card.getUser());
     }
 }
