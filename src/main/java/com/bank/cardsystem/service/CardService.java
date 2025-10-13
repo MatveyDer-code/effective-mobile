@@ -3,6 +3,7 @@ package com.bank.cardsystem.service;
 import com.bank.cardsystem.dto.CardDto;
 import com.bank.cardsystem.dto.CardTransferRequest;
 import com.bank.cardsystem.entity.Card;
+import com.bank.cardsystem.entity.CardStatus;
 import com.bank.cardsystem.entity.User;
 import com.bank.cardsystem.exception.CardNotFoundException;
 import com.bank.cardsystem.exception.DifferentUserTransferException;
@@ -104,5 +105,31 @@ public class CardService {
         Card card = cardRepository.findByNumberHash(hash)
                 .orElseThrow(() -> new CardNotFoundException("Card not found"));
         cardRepository.delete(card);
+    }
+
+    public void blockCard(String number) {
+        String hash = DigestUtils.sha256Hex(number);
+        Card card = cardRepository.findByNumberHash(hash)
+                .orElseThrow(() -> new CardNotFoundException("Card not found"));
+
+        if (card.getStatus() == CardStatus.BLOCKED) {
+            throw new IllegalStateException("Карта уже заблокирована");
+        }
+
+        card.setStatus(CardStatus.BLOCKED);
+        cardRepository.save(card);
+    }
+
+    public void activateCard(String number) {
+        String hash = DigestUtils.sha256Hex(number);
+        Card card = cardRepository.findByNumberHash(hash)
+                .orElseThrow(() -> new CardNotFoundException("Card not found"));
+
+        if (card.getStatus() == CardStatus.ACTIVE) {
+            throw new IllegalStateException("Карта уже активна");
+        }
+
+        card.setStatus(CardStatus.ACTIVE);
+        cardRepository.save(card);
     }
 }

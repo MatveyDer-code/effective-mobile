@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.*;
@@ -59,14 +60,15 @@ class CardServiceTest {
         user.setId(1L);
         user.setUsername("bob");
 
-        card = new Card();
-        card.setId(1L);
-        card.setOwner("bob");
-        card.setNumber("1234567890123456");
-        card.setExpiry(LocalDate.of(2030, 12, 31));
-        card.setStatus(CardStatus.ACTIVE);
-        card.setBalance(BigDecimal.valueOf(5000));
-        card.setUser(user);
+        card = Card.builder()
+                .id(1L)
+                .number("1234567890123456")
+                .numberHash(DigestUtils.sha256Hex("1234567890123456"))
+                .owner("bob")
+                .expiry(LocalDate.of(2030, 12, 31))
+                .status(CardStatus.ACTIVE)
+                .balance(BigDecimal.valueOf(5000))
+                .build();
     }
 
     @Test
@@ -221,5 +223,46 @@ class CardServiceTest {
 
         assertEquals("Card not found", ex.getMessage());
         verify(cardRepository, never()).delete(any());
+    }
+
+    @Test
+    void shouldBlockCardSuccessfully() {
+        when(cardRepository.findByNumberHash(anyString())).thenReturn(Optional.of(card));
+        when(cardRepository.save(any(Card.class))).thenReturn(card);
+
+        cardService.blockCard("1111222233334444");
+
+        assertThat(card.getStatus()).isEqualTo(CardStatus.BLOCKED);
+        verify(cardRepository).save(card);
+    }
+
+    @Test
+    void shouldActivateCardSuccessfully() {
+        card.setStatus(CardStatus.BLOCKED);
+        when(cardRepository.findByNumberHash(anyString())).thenReturn(Optional.of(card));
+        when(cardRepository.save(any(Card.class))).thenReturn(card);
+
+        cardService.activateCard("1234567890123456");
+
+        assertThat(card.getStatus()).isEqualTo(CardStatus.ACTIVE);
+        verify(cardRepository).save(card);
+    }
+
+    @Test
+    void shouldThrowWhenCardNotFoundOnBlock() {
+        when(cardRepository.findByNumberHash(anyString())).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> cardService.blockCard("1234567890123456"))
+                .isInstanceOf(CardNotFoundException.class)
+                .hasMessage("Card not found");
+    }
+
+    @Test
+    void shouldThrowWhenCardNotFoundOnActivate() {
+        when(cardRepository.findByNumberHash(anyString())).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> cardService.activateCard("1111222233334444"))
+                .isInstanceOf(CardNotFoundException.class);
+
     }
 }
