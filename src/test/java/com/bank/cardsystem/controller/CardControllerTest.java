@@ -18,8 +18,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(CardController.class)
@@ -110,5 +109,25 @@ class CardControllerTest {
                 .andExpect(status().isNotFound());
 
         verify(cardService, times(1)).deleteCard(cardNumber);
+    }
+
+    @Test
+    void shouldBlockCardSuccessfully() throws Exception {
+        doNothing().when(cardService).blockCard("1111222233334444");
+
+        mockMvc.perform(patch("/api/cards/1111222233334444/block"))
+                .andExpect(status().isOk());
+
+        verify(cardService).blockCard("1111222233334444");
+    }
+
+    @Test
+    void shouldActivateCardSuccessfully() throws Exception {
+        doNothing().when(cardService).activateCard("1111222233334444");
+
+        mockMvc.perform(patch("/api/cards/1111222233334444/activate"))
+                .andExpect(status().isOk());
+
+        verify(cardService).activateCard("1111222233334444");
     }
 }

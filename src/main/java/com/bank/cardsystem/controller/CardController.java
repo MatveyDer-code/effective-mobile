@@ -63,4 +63,26 @@ public class CardController {
             return ResponseEntity.notFound().build();
         }
     }
+
+    @PatchMapping("/{number}/block")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> blockCard(@PathVariable String number) {
+        try {
+            cardService.blockCard(number);
+            return ResponseEntity.ok().build();
+        } catch (CardNotFoundException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    @PatchMapping("/{number}/activate")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> activateCard(@PathVariable String number) {
+        try {
+            cardService.activateCard(number);
+            return ResponseEntity.ok().build();
+        } catch (CardNotFoundException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
 }
