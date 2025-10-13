@@ -27,8 +27,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -70,53 +69,40 @@ class SecuredEndpointsIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        // Создаем пользователя bob, если его нет
-        User bob = userRepository.findByUsername("bob").orElseGet(() -> {
-            User u = new User();
-            u.setUsername("bob");
-            u.setPassword("password");
-            u.setRole(Role.USER);
-            return userRepository.save(u);
-        });
+        User bob = new User();
+        bob.setUsername("bob");
+        bob.setPassword("password");
+        bob.setRole(Role.USER);
+        bob = userRepository.save(bob);
 
-        // Карта 1
-        if (cardRepository.findByNumberHash(DigestUtils.sha256Hex("1111222233334444")).isEmpty()) {
-            Card c1 = new Card();
-            c1.setNumber(EncryptionUtil.encrypt("1111222233334444"));
-            c1.setNumberHash(DigestUtils.sha256Hex("1111222233334444"));
-            c1.setOwner("bob");
-            c1.setBalance(BigDecimal.valueOf(5000));
-            c1.setStatus(CardStatus.ACTIVE);
-            c1.setExpiry(LocalDate.of(2030, 12, 31));
-            c1.setUser(bob);
-            cardRepository.save(c1);
-        }
+        User admin = new User();
+        admin.setUsername("admin");
+        admin.setPassword("password");
+        admin.setRole(Role.ADMIN);
+        admin = userRepository.save(admin);
 
-        // Карта 2
-        if (cardRepository.findByNumberHash(DigestUtils.sha256Hex("5555666677778888")).isEmpty()) {
-            Card c2 = new Card();
-            c2.setNumber(EncryptionUtil.encrypt("5555666677778888"));
-            c2.setNumberHash(DigestUtils.sha256Hex("5555666677778888"));
-            c2.setOwner("bob");
-            c2.setBalance(BigDecimal.valueOf(5000));
-            c2.setStatus(CardStatus.ACTIVE);
-            c2.setExpiry(LocalDate.of(2030, 12, 31));
-            c2.setUser(bob);
-            cardRepository.save(c2);
-        }
+        Card c1 = new Card();
+        c1.setNumber(EncryptionUtil.encrypt("1111222233334444"));
+        c1.setNumberHash(DigestUtils.sha256Hex("1111222233334444"));
+        c1.setOwner("bob");
+        c1.setBalance(BigDecimal.valueOf(5000));
+        c1.setStatus(CardStatus.ACTIVE);
+        c1.setExpiry(LocalDate.of(2030, 12, 31));
+        c1.setUser(bob);
+        cardRepository.save(c1);
 
-        // Создаем admin
-        User admin = userRepository.findByUsername("admin").orElseGet(() -> {
-            User a = new User();
-            a.setUsername("admin");
-            a.setPassword("password");
-            a.setRole(Role.ADMIN);
-            return userRepository.save(a);
-        });
+        Card c2 = new Card();
+        c2.setNumber(EncryptionUtil.encrypt("5555666677778888"));
+        c2.setNumberHash(DigestUtils.sha256Hex("5555666677778888"));
+        c2.setOwner("bob");
+        c2.setBalance(BigDecimal.valueOf(5000));
+        c2.setStatus(CardStatus.ACTIVE);
+        c2.setExpiry(LocalDate.of(2030, 12, 31));
+        c2.setUser(bob);
+        cardRepository.save(c2);
 
-        // Генерация JWT токенов
-        userToken = jwtUtil.generateToken(userService.loadUserByUsername("bob").getUsername());
-        adminToken = jwtUtil.generateToken(userService.loadUserByUsername("admin").getUsername());
+        userToken = jwtUtil.generateToken(bob.getUsername());
+        adminToken = jwtUtil.generateToken(admin.getUsername());
     }
 
     @Test
@@ -141,6 +127,11 @@ class SecuredEndpointsIntegrationTest {
         mockMvc.perform(get("/api/cards")
                         .header("Authorization", "Bearer invalidtoken"))
                 .andExpect(status().isUnauthorized());
+        mockMvc.perform(patch("/api/cards/1111222233334444/block"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(delete("/api/cards/1111222233334444"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -160,5 +151,50 @@ class SecuredEndpointsIntegrationTest {
 
         assertThat(from.getBalance()).isEqualByComparingTo(BigDecimal.valueOf(4900));
         assertThat(to.getBalance()).isEqualByComparingTo(BigDecimal.valueOf(5100));
+    }
+
+    @Test
+    void shouldForbidUserFromBlockingCard() throws Exception {
+        mockMvc.perform(patch("/api/cards/1111222233334444/block")
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void shouldAllowAdminToBlockCard() throws Exception {
+        mockMvc.perform(patch("/api/cards/1111222233334444/block")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void shouldForbidUserFromActivatingCard() throws Exception {
+        mockMvc.perform(patch("/api/cards/1111222233334444/activate")
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void shouldAllowAdminToActivateCard() throws Exception {
+        Card card = cardRepository.findByNumberHash(DigestUtils.sha256Hex("1111222233334444")).get();
+        card.setStatus(CardStatus.BLOCKED);
+        cardRepository.save(card);
+        mockMvc.perform(patch("/api/cards/1111222233334444/activate")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void shouldForbidUserFromDeletingCard() throws Exception {
+        mockMvc.perform(delete("/api/cards/1111222233334444")
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void shouldAllowAdminToDeleteCard() throws Exception {
+        mockMvc.perform(delete("/api/cards/1111222233334444")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isNoContent());
     }
 }
