@@ -7,6 +7,7 @@ import com.bank.cardsystem.exception.DifferentUserTransferException;
 import com.bank.cardsystem.exception.InsufficientFundsException;
 import com.bank.cardsystem.service.CardService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -107,6 +108,20 @@ public class CardController {
     @GetMapping("/all")
     public ResponseEntity<List<CardDto>> getAllCardsForAdmin() {
         List<CardDto> cards = cardService.getAllCardsForAdmin();
+        if (cards.isEmpty()) {
+            return ResponseEntity.noContent().build();
+        }
+        return ResponseEntity.ok(cards);
+    }
+
+    @PreAuthorize("hasRole('USER')")
+    @GetMapping("/search")
+    public ResponseEntity<Page<CardDto>> searchCardsForCurrentUser(
+            @RequestParam(required = false, defaultValue = "") String query,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+
+        Page<CardDto> cards = cardService.getCardsForCurrentUser(query, page, size);
         if (cards.isEmpty()) {
             return ResponseEntity.noContent().build();
         }
