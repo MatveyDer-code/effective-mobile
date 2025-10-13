@@ -16,7 +16,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(UserController.class)
@@ -63,13 +63,60 @@ class UserControllerTest {
         UserDetails userDetails = org.springframework.security.core.userdetails.User
                 .withUsername("alice")
                 .password("password")
-                .roles("USER")
+                .roles("ADMIN")
                 .build();
 
         when(userService.loadUserByUsername("alice")).thenReturn(userDetails);
 
-        mockMvc.perform(get("/api/users/alice"))
+        mockMvc.perform(get("/api/users/by-username/alice"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("alice"));
+    }
+
+    @Test
+    void shouldReturnUserById() throws Exception {
+        UserDto user = new UserDto(1L, "alice", "password");
+        when(userService.getUserById(1L)).thenReturn(user);
+
+        mockMvc.perform(get("/api/users/1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("alice"));
+    }
+
+    @Test
+    void shouldCreateUser() throws Exception {
+        UserDto newUser = new UserDto(null, "charlie", "secretPassword");
+        UserDto createdUser = new UserDto(3L, "charlie", "secretPassword");
+        when(userService.createUser(newUser)).thenReturn(createdUser);
+
+        mockMvc.perform(post("/api/users")
+                        .contentType("application/json")
+                        .content("""
+                    {"username":"charlie","password":"secretPassword"}
+                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(3))
+                .andExpect(jsonPath("$.username").value("charlie"));
+    }
+
+    @Test
+    void shouldUpdateUser() throws Exception {
+        UserDto updateUser = new UserDto(null, "alice_updated", "newPass");
+        UserDto updated = new UserDto(1L, "alice_updated", "newPass");
+        when(userService.updateUser(1L, updateUser)).thenReturn(updated);
+
+        mockMvc.perform(put("/api/users/1")
+                        .contentType("application/json")
+                        .content("""
+                    {"username":"alice_updated","password":"newPass"}
+                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("alice_updated"));
+    }
+
+    @Test
+    void shouldDeleteUser() throws Exception {
+        mockMvc.perform(delete("/api/users/1"))
+                .andExpect(status().isOk());
     }
 }
