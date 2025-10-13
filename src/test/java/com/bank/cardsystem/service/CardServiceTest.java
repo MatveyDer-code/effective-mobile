@@ -42,6 +42,7 @@ class CardServiceTest {
 
     private User user;
     private Card card;
+    private Card secondCard;
 
     private static MockedStatic<EncryptionUtil> encryptionMock;
 
@@ -56,7 +57,6 @@ class CardServiceTest {
     static void closeStaticMock() {
         encryptionMock.close();
     }
-
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
@@ -76,15 +76,39 @@ class CardServiceTest {
                 .user(user)
                 .build();
 
+        secondCard = Card.builder()
+                .id(2L)
+                .number("9876543210987654")
+                .numberHash(DigestUtils.sha256Hex("9876543210987654"))
+                .owner("bob")
+                .expiry(LocalDate.of(2030, 12, 31))
+                .status(CardStatus.ACTIVE)
+                .balance(BigDecimal.valueOf(3000))
+                .user(user)
+                .build();
+
         User alice = User.builder()
                 .id(2L)
                 .username("alice")
                 .password("secret")
                 .role(Role.USER)
                 .build();
+        Card aliceCard = Card.builder()
+                .id(3L)
+                .number("5555666677778888")
+                .numberHash(DigestUtils.sha256Hex("5555666677778888"))
+                .owner("alice")
+                .expiry(LocalDate.of(2030, 12, 31))
+                .status(CardStatus.ACTIVE)
+                .balance(BigDecimal.valueOf(2000))
+                .user(alice)
+                .build();
 
         when(userRepository.findByUsername("bob")).thenReturn(Optional.of(user));
         when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
+
+        when(cardRepository.findByUser(user)).thenReturn(List.of(card, secondCard));
+        when(cardRepository.findByUser(alice)).thenReturn(List.of(aliceCard));
     }
 
     @Test
@@ -321,5 +345,24 @@ class CardServiceTest {
         assertThatThrownBy(() -> cardService.getCardByNumberForUser("9999999999999999", "bob"))
                 .isInstanceOf(CardNotFoundException.class)
                 .hasMessage("Card not found");
+    }
+
+    @Test
+    void shouldReturnAllCardsForAdmin() {
+        when(cardRepository.findAll()).thenReturn(List.of(card, secondCard));
+
+        List<CardDto> cards = cardService.getAllCardsForAdmin();
+
+        assertThat(cards).hasSize(2);
+        assertThat(cards).extracting("owner").containsExactlyInAnyOrder("bob", "bob");
+    }
+
+    @Test
+    void shouldReturnEmptyListIfNoCards() {
+        when(cardRepository.findAll()).thenReturn(List.of());
+
+        List<CardDto> cards = cardService.getAllCardsForAdmin();
+
+        assertThat(cards).isEmpty();
     }
 }

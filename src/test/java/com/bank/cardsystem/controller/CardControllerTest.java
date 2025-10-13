@@ -7,17 +7,22 @@ import com.bank.cardsystem.service.CardService;
 import com.bank.cardsystem.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InjectMocks;
 import org.mockito.MockitoAnnotations;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.http.MediaType;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
+import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -35,11 +40,7 @@ class CardControllerTest {
     @MockitoBean
     private UserService userService;
 
-    @Autowired
-    private ObjectMapper objectMapper;
-
     private CardDto card1, card2;
-    private CardTransferRequest transferRequest;
 
     @BeforeEach
     void setUp() {
@@ -47,12 +48,6 @@ class CardControllerTest {
 
         card1 = new CardDto("**** **** **** 4444", "alice", new BigDecimal("5000"), "ACTIVE");
         card2 = new CardDto("**** **** **** 8888", "alice", new BigDecimal("15000"), "ACTIVE");
-
-        transferRequest = new CardTransferRequest(
-                "1111222233334444",
-                "5555666677778888",
-                new BigDecimal("1000")
-        );
     }
 
     @Test
@@ -78,5 +73,25 @@ class CardControllerTest {
                 .andExpect(status().isNotFound());
 
         verify(cardService).deleteCard(cardNumber);
+    }
+
+    @Test
+    void adminGetAllCardsShouldReturnCards() {
+        when(cardService.getAllCardsForAdmin()).thenReturn(List.of(card1, card2));
+
+        ResponseEntity<List<CardDto>> response = new CardController(cardService).getAllCardsForAdmin();
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).hasSize(2);
+    }
+
+    @Test
+    void adminGetAllCardsShouldReturnNoContentIfEmpty() {
+        when(cardService.getAllCardsForAdmin()).thenReturn(List.of());
+
+        ResponseEntity<List<CardDto>> response = new CardController(cardService).getAllCardsForAdmin();
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(response.getBody()).isNull();
     }
 }

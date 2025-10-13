@@ -2,13 +2,10 @@ package com.bank.cardsystem.controller;
 
 import com.bank.cardsystem.dto.CardDto;
 import com.bank.cardsystem.dto.CardTransferRequest;
-import com.bank.cardsystem.entity.User;
 import com.bank.cardsystem.exception.CardNotFoundException;
 import com.bank.cardsystem.exception.DifferentUserTransferException;
 import com.bank.cardsystem.exception.InsufficientFundsException;
-import com.bank.cardsystem.repository.UserRepository;
 import com.bank.cardsystem.service.CardService;
-import com.bank.cardsystem.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -104,5 +101,15 @@ public class CardController {
         } catch (CardNotFoundException e) {
             return ResponseEntity.notFound().build();
         }
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @GetMapping("/all")
+    public ResponseEntity<List<CardDto>> getAllCardsForAdmin() {
+        List<CardDto> cards = cardService.getAllCardsForAdmin();
+        if (cards.isEmpty()) {
+            return ResponseEntity.noContent().build();
+        }
+        return ResponseEntity.ok(cards);
     }
 }

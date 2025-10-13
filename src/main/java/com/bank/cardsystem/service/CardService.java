@@ -27,6 +27,12 @@ public class CardService {
 
     private final UserRepository userRepository;
 
+    public List<CardDto> getAllCardsForAdmin() {
+        return cardRepository.findAll().stream()
+                .map(this::toDto)
+                .toList();
+    }
+
     public List<CardDto> getCardsByUsername(String username) {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found"));
