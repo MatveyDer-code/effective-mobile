@@ -1,6 +1,6 @@
 package com.bank.cardsystem.controller;
 
-import com.bank.cardsystem.entity.User;
+import com.bank.cardsystem.dto.UserDto;
 import com.bank.cardsystem.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -16,7 +16,7 @@ public class UserController {
     private final UserService userService;
 
     @GetMapping
-    public List<User> getAllUsers() {
+    public List<UserDto> getAllUsers() {
         return userService.getAllUsers();
     }
 

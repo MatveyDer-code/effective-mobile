@@ -1,5 +1,6 @@
 package com.bank.cardsystem.controller;
 
+import com.bank.cardsystem.dto.UserDto;
 import com.bank.cardsystem.entity.User;
 import com.bank.cardsystem.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
@@ -9,7 +10,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.User.UserBuilder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -31,7 +31,6 @@ class UserControllerTest {
 
     private User user1;
     private User user2;
-    private UserDetails userDetails1;
 
     @BeforeEach
     void setUp() {
@@ -44,14 +43,14 @@ class UserControllerTest {
         user2 = new User();
         user2.setId(2L);
         user2.setUsername("bob");
-
-        UserBuilder userBuilder = org.springframework.security.core.userdetails.User.withUsername("alice");
-        userDetails1 = userBuilder.password("password").roles("USER").build();
     }
 
     @Test
     void shouldReturnAllUsers() throws Exception {
-        when(userService.getAllUsers()).thenReturn(List.of(user1, user2));
+        when(userService.getAllUsers()).thenReturn(List.of(
+            new UserDto(1L, "alice", "password"),
+            new UserDto(2L, "bob", "password")
+        ));
 
         mockMvc.perform(get("/api/users"))
                 .andExpect(status().isOk())
@@ -61,7 +60,13 @@ class UserControllerTest {
 
     @Test
     void shouldReturnUserByUsername() throws Exception {
-        when(userService.loadUserByUsername("alice")).thenReturn(userDetails1);
+        UserDetails userDetails = org.springframework.security.core.userdetails.User
+                .withUsername("alice")
+                .password("password")
+                .roles("USER")
+                .build();
+
+        when(userService.loadUserByUsername("alice")).thenReturn(userDetails);
 
         mockMvc.perform(get("/api/users/alice"))
                 .andExpect(status().isOk())
