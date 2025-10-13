@@ -9,6 +9,7 @@ import com.bank.cardsystem.exception.CardNotFoundException;
 import com.bank.cardsystem.exception.DifferentUserTransferException;
 import com.bank.cardsystem.exception.InsufficientFundsException;
 import com.bank.cardsystem.repository.CardRepository;
+import com.bank.cardsystem.repository.UserRepository;
 import com.bank.cardsystem.util.CardMaskUtil;
 import com.bank.cardsystem.util.EncryptionUtil;
 import jakarta.transaction.Transactional;
@@ -23,6 +24,31 @@ import java.util.List;
 public class CardService {
 
     private final CardRepository cardRepository;
+
+    private final UserRepository userRepository;
+
+    public List<CardDto> getCardsByUsername(String username) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        return cardRepository.findByUser(user).stream()
+                .map(this::toDto)
+                .toList();
+    }
+
+    public CardDto getCardByNumberForUser(String number, String username) {
+        String hash = DigestUtils.sha256Hex(number);
+        Card card = cardRepository.findByNumberHash(hash)
+                .orElseThrow(() -> new CardNotFoundException("Card not found"));
+
+        card.setNumber(EncryptionUtil.decrypt(card.getNumber()));
+        CardDto dto = toDto(card);
+
+        if (!dto.owner().equals(username)) {
+            throw new SecurityException("Доступ к чужой карте запрещён");
+        }
+
+        return dto;
+    }
 
     public List<CardDto> getCardsByUserId(Long userId) {
         User user = new User();
@@ -52,7 +78,10 @@ public class CardService {
     }
 
     @Transactional
-    public void transfer(CardTransferRequest request) {
+    public void transfer(String username, CardTransferRequest request) {
+        User currentUser = userRepository.findByUsername(username)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
         String fromHash = DigestUtils.sha256Hex(request.fromCard());
         String toHash = DigestUtils.sha256Hex(request.toCard());
 
@@ -61,8 +90,9 @@ public class CardService {
         Card to = cardRepository.findByNumberHash(toHash)
                 .orElseThrow(() -> new CardNotFoundException("Target card not found"));
 
-        if (!from.getUser().getId().equals(to.getUser().getId())) {
-            throw new DifferentUserTransferException("Перевод возможен только между картами одного пользователя");
+        if (!from.getUser().getId().equals(currentUser.getId()) ||
+                !to.getUser().getId().equals(currentUser.getId())) {
+            throw new DifferentUserTransferException("Нельзя переводить чужие карты");
         }
 
         if (from.getBalance().compareTo(request.amount()) < 0) {
@@ -72,13 +102,10 @@ public class CardService {
         from.setBalance(from.getBalance().subtract(request.amount()));
         to.setBalance(to.getBalance().add(request.amount()));
 
-        from.setNumber(EncryptionUtil.encrypt(from.getNumber()));
-        to.setNumber(EncryptionUtil.encrypt(to.getNumber()));
         cardRepository.save(from);
         cardRepository.save(to);
-        from.setNumber(EncryptionUtil.decrypt(from.getNumber()));
-        to.setNumber(EncryptionUtil.decrypt(to.getNumber()));
     }
+
 
     private CardDto toDto(Card card) {
         return new CardDto(

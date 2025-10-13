@@ -24,6 +24,6 @@ public class TestUtils {
                 .andReturn().getResponse().getContentAsString();
 
         Map<String, String> map = mapper.readValue(response, Map.class);
-        return map.get("token"); // возвращаем только сам токен
+        return map.get("token");
     }
 }

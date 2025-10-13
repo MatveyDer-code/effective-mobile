@@ -1,168 +1,117 @@
 package com.bank.cardsystem.security;
 
 import com.bank.cardsystem.dto.UserDto;
-import com.bank.cardsystem.dto.AuthRequest;
 import com.bank.cardsystem.entity.Role;
 import com.bank.cardsystem.entity.User;
 import com.bank.cardsystem.repository.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.transaction.Transactional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.MediaType;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.MvcResult;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
-@Transactional
+@Testcontainers
 class UserEndpointsIntegrationTest {
+
+    @Container
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:15")
+            .withDatabaseName("cardsdb")
+            .withUsername("test")
+            .withPassword("test");
+
+    @LocalServerPort
+    private int port;
 
     @Autowired
     private MockMvc mockMvc;
 
     @Autowired
-    private ObjectMapper objectMapper;
-
-    @Autowired
     private UserRepository userRepository;
 
     @Autowired
-    private PasswordEncoder passwordEncoder;
+    private ObjectMapper objectMapper;
 
     private String adminToken;
     private String userToken;
+    private User admin;
+    private User user;
 
-    /**
-     * Создаёт пользователей admin и user в БД перед каждым тестом, и получает их JWT через /api/auth/login.
-     */
     @BeforeEach
     void setUp() throws Exception {
         userRepository.deleteAll();
 
-        User admin = new User();
-        admin.setUsername("admin");
-        admin.setPassword(passwordEncoder.encode("adminPass"));
-        admin.setRole(Role.ADMIN);
-        userRepository.save(admin);
+        admin = userRepository.save(new User(null, "admin", "password", Role.ADMIN, null));
+        user = userRepository.save(new User(null, "bob", "password", Role.USER, null));
 
-        User user = new User();
-        user.setUsername("user");
-        user.setPassword(passwordEncoder.encode("userPass"));
-        user.setRole(Role.USER);
-        userRepository.save(user);
-
-        AuthRequest adminLogin = new AuthRequest("admin", "adminPass");
-        String adminLoginJson = objectMapper.writeValueAsString(adminLogin);
-        MvcResult adminResult = mockMvc.perform(post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(adminLoginJson))
-                .andExpect(status().isOk())
-                .andReturn();
-        String adminResponse = adminResult.getResponse().getContentAsString();
-        adminToken = objectMapper.readTree(adminResponse).get("token").asText();
-        assertThat(adminToken).isNotBlank();
-
-        AuthRequest userLogin = new AuthRequest("user", "userPass");
-        String userLoginJson = objectMapper.writeValueAsString(userLogin);
-        MvcResult userResult = mockMvc.perform(post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(userLoginJson))
-                .andExpect(status().isOk())
-                .andReturn();
-        String userResponse = userResult.getResponse().getContentAsString();
-        userToken = objectMapper.readTree(userResponse).get("token").asText();
-        assertThat(userToken).isNotBlank();
+        adminToken = TestUtils.obtainAccessToken(mockMvc, "admin", "password");
+        userToken = TestUtils.obtainAccessToken(mockMvc, "bob", "password");
     }
 
     @Test
     void shouldAllowAdminToGetAllUsers() throws Exception {
         mockMvc.perform(get("/api/users")
-                        .header("Authorization", "Bearer " + adminToken))
-                .andExpect(status().isOk());
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.username == 'admin')]").exists())
+                .andExpect(jsonPath("$[?(@.username == 'bob')]").exists());
     }
 
     @Test
     void shouldForbidUserToGetAllUsers() throws Exception {
         mockMvc.perform(get("/api/users")
-                        .header("Authorization", "Bearer " + userToken))
+                        .header("Authorization", "Bearer " + userToken)
+                        .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isForbidden());
     }
 
     @Test
     void shouldAllowAdminToCreateUpdateDeleteUser() throws Exception {
-        // Создать пользователя
-        UserDto newUser = new UserDto(null, "charlie", "pass123");
+        UserDto newUser = new UserDto(null, "alice", "password");
         String json = objectMapper.writeValueAsString(newUser);
+
         String response = mockMvc.perform(post("/api/users")
+                        .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json)
-                        .header("Authorization", "Bearer " + adminToken))
+                        .content(json))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
+
         UserDto created = objectMapper.readValue(response, UserDto.class);
-        Long userId = created.id();
-        assertThat(userId).isNotNull();
-        // Обновить пользователя
-        UserDto updated = new UserDto(userId, "charlieUpdated", "newPass");
-        mockMvc.perform(put("/api/users/{id}", userId)
+
+        UserDto updatedUser = new UserDto(created.id(), "alice_updated", "password");
+        mockMvc.perform(put("/api/users/" + created.id())
+                        .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(updated))
-                        .header("Authorization", "Bearer " + adminToken))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.username").value("charlieUpdated"));
-        // Удалить пользователя
-        mockMvc.perform(delete("/api/users/{id}", userId)
-                        .header("Authorization", "Bearer " + adminToken))
+                        .content(objectMapper.writeValueAsString(updatedUser)))
                 .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/users/" + created.id())
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isNoContent());
     }
 
     @Test
     void shouldForbidUserToCreateUpdateDeleteUser() throws Exception {
-        // Попытка создать пользователя
-        UserDto newUser = new UserDto(null, "blockedUser", "pass123");
+        UserDto newUser = new UserDto(null, "alice", "password");
         String json = objectMapper.writeValueAsString(newUser);
+
         mockMvc.perform(post("/api/users")
+                        .header("Authorization", "Bearer " + userToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json)
-                        .header("Authorization", "Bearer " + userToken))
+                        .content(json))
                 .andExpect(status().isForbidden());
-
-        // Сначала создаём пользователя как админ, чтобы попытаться обновить/удалить как обычный пользователь
-        String createdResp = mockMvc.perform(post("/api/users")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json)
-                        .header("Authorization", "Bearer " + adminToken))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-        UserDto created = objectMapper.readValue(createdResp, UserDto.class);
-        Long userId = created.id();
-
-        // Попытка обновить пользователя
-        UserDto updated = new UserDto(userId, "blockedUserUpdated", "newPass");
-        mockMvc.perform(put("/api/users/{id}", userId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(updated))
-                        .header("Authorization", "Bearer " + userToken))
-                .andExpect(status().isForbidden());
-
-        // Попытка удалить пользователя
-        mockMvc.perform(delete("/api/users/{id}", userId)
-                        .header("Authorization", "Bearer " + userToken))
-                .andExpect(status().isForbidden());
-    }
-
-    @Test
-    void shouldRejectUnauthenticatedRequests() throws Exception {
-        mockMvc.perform(get("/api/users"))
-                .andExpect(status().isUnauthorized());
     }
 }

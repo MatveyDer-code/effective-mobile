@@ -117,6 +117,6 @@ class UserControllerTest {
     @Test
     void shouldDeleteUser() throws Exception {
         mockMvc.perform(delete("/api/users/1"))
-                .andExpect(status().isOk());
+                .andExpect(status().isNoContent());
     }
 }

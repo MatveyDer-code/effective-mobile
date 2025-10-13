@@ -69,37 +69,41 @@ class SecuredEndpointsIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        User bob = new User();
-        bob.setUsername("bob");
-        bob.setPassword("password");
-        bob.setRole(Role.USER);
-        bob = userRepository.save(bob);
+        User bob = User.builder()
+                .username("bob")
+                .password("password")
+                .role(Role.USER)
+                .build();
+        bob = userRepository.saveAndFlush(bob); // <- важно saveAndFlush
 
-        User admin = new User();
-        admin.setUsername("admin");
-        admin.setPassword("password");
-        admin.setRole(Role.ADMIN);
-        admin = userRepository.save(admin);
+        User admin = User.builder()
+                .username("admin")
+                .password("password")
+                .role(Role.ADMIN)
+                .build();
+        admin = userRepository.saveAndFlush(admin);
 
-        Card c1 = new Card();
-        c1.setNumber(EncryptionUtil.encrypt("1111222233334444"));
-        c1.setNumberHash(DigestUtils.sha256Hex("1111222233334444"));
-        c1.setOwner("bob");
-        c1.setBalance(BigDecimal.valueOf(5000));
-        c1.setStatus(CardStatus.ACTIVE);
-        c1.setExpiry(LocalDate.of(2030, 12, 31));
-        c1.setUser(bob);
-        cardRepository.save(c1);
+        Card c1 = Card.builder()
+                .number(EncryptionUtil.encrypt("1111222233334444"))
+                .numberHash(DigestUtils.sha256Hex("1111222233334444"))
+                .owner(bob.getUsername())
+                .balance(BigDecimal.valueOf(5000))
+                .status(CardStatus.ACTIVE)
+                .expiry(LocalDate.of(2030, 12, 31))
+                .user(bob) // <- bob уже сохранён
+                .build();
+        cardRepository.saveAndFlush(c1);
 
-        Card c2 = new Card();
-        c2.setNumber(EncryptionUtil.encrypt("5555666677778888"));
-        c2.setNumberHash(DigestUtils.sha256Hex("5555666677778888"));
-        c2.setOwner("bob");
-        c2.setBalance(BigDecimal.valueOf(5000));
-        c2.setStatus(CardStatus.ACTIVE);
-        c2.setExpiry(LocalDate.of(2030, 12, 31));
-        c2.setUser(bob);
-        cardRepository.save(c2);
+        Card c2 = Card.builder()
+                .number(EncryptionUtil.encrypt("5555666677778888"))
+                .numberHash(DigestUtils.sha256Hex("5555666677778888"))
+                .owner(bob.getUsername())
+                .balance(BigDecimal.valueOf(5000))
+                .status(CardStatus.ACTIVE)
+                .expiry(LocalDate.of(2030, 12, 31))
+                .user(bob)
+                .build();
+        cardRepository.saveAndFlush(c2);
 
         userToken = jwtUtil.generateToken(bob.getUsername());
         adminToken = jwtUtil.generateToken(admin.getUsername());
@@ -109,9 +113,6 @@ class SecuredEndpointsIntegrationTest {
     void shouldAllowUserToAccessOwnCards() throws Exception {
         mockMvc.perform(get("/api/cards")
                         .header("Authorization", "Bearer " + userToken)
-                        .param("userId", String.valueOf(
-                                userRepository.findByUsername("bob").get().getId()
-                        ))
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk());
     }

@@ -4,17 +4,19 @@ import com.bank.cardsystem.dto.CardDto;
 import com.bank.cardsystem.dto.CardTransferRequest;
 import com.bank.cardsystem.entity.Card;
 import com.bank.cardsystem.entity.CardStatus;
+import com.bank.cardsystem.entity.Role;
 import com.bank.cardsystem.entity.User;
 import com.bank.cardsystem.exception.CardNotFoundException;
-import com.bank.cardsystem.repository.CardRepository;
-import com.bank.cardsystem.util.EncryptionUtil;
-import org.junit.jupiter.api.*;
 import com.bank.cardsystem.exception.DifferentUserTransferException;
 import com.bank.cardsystem.exception.InsufficientFundsException;
-import org.mockito.*;
+import com.bank.cardsystem.repository.CardRepository;
+import com.bank.cardsystem.repository.UserRepository;
+import com.bank.cardsystem.util.EncryptionUtil;
 import org.apache.commons.codec.digest.DigestUtils;
-
+import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.function.Executable;
+import org.mockito.*;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -31,6 +33,9 @@ class CardServiceTest {
 
     @Mock
     private CardRepository cardRepository;
+
+    @Mock
+    private UserRepository userRepository;
 
     @InjectMocks
     private CardService cardService;
@@ -68,7 +73,18 @@ class CardServiceTest {
                 .expiry(LocalDate.of(2030, 12, 31))
                 .status(CardStatus.ACTIVE)
                 .balance(BigDecimal.valueOf(5000))
+                .user(user)
                 .build();
+
+        User alice = User.builder()
+                .id(2L)
+                .username("alice")
+                .password("secret")
+                .role(Role.USER)
+                .build();
+
+        when(userRepository.findByUsername("bob")).thenReturn(Optional.of(user));
+        when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
     }
 
     @Test
@@ -94,9 +110,7 @@ class CardServiceTest {
 
         CardDto updated = cardService.updateBalance(card.getNumber(), BigDecimal.valueOf(2000));
 
-        verify(cardRepository).save(argThat(c ->
-                c.getBalance().equals(BigDecimal.valueOf(7000))
-        ));
+        verify(cardRepository).save(argThat(c -> c.getBalance().equals(BigDecimal.valueOf(7000))));
         assertThat(updated.balance()).isEqualTo(BigDecimal.valueOf(7000));
     }
 
@@ -104,8 +118,7 @@ class CardServiceTest {
     void shouldThrowIfCardNotFoundOnUpdate() {
         when(cardRepository.findByNumberHash(anyString())).thenReturn(Optional.empty());
 
-        Executable updateCall = () ->
-                cardService.updateBalance("9999", BigDecimal.valueOf(1000));
+        Executable updateCall = () -> cardService.updateBalance("9999", BigDecimal.valueOf(1000));
 
         assertThrows(CardNotFoundException.class, updateCall);
     }
@@ -126,7 +139,7 @@ class CardServiceTest {
         when(cardRepository.findByNumberHash(DigestUtils.sha256Hex("5555666677778888"))).thenReturn(Optional.of(to));
         when(cardRepository.save(any(Card.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        cardService.transfer(new CardTransferRequest("1111222233334444", "5555666677778888", BigDecimal.valueOf(2000)));
+        cardService.transfer(user.getUsername(), new CardTransferRequest("1111222233334444", "5555666677778888", BigDecimal.valueOf(2000)));
 
         verify(cardRepository).save(argThat(c -> c.getNumber().equals("1111222233334444") && c.getBalance().equals(BigDecimal.valueOf(3000))));
         verify(cardRepository).save(argThat(c -> c.getNumber().equals("5555666677778888") && c.getBalance().equals(BigDecimal.valueOf(3000))));
@@ -151,7 +164,7 @@ class CardServiceTest {
         when(cardRepository.findByNumberHash(DigestUtils.sha256Hex("1111222233334444"))).thenReturn(Optional.of(from));
         when(cardRepository.findByNumberHash(DigestUtils.sha256Hex("5555666677778888"))).thenReturn(Optional.of(to));
 
-        Executable transferCall = () -> cardService.transfer(
+        Executable transferCall = () -> cardService.transfer(user.getUsername(),
                 new CardTransferRequest("1111222233334444", "5555666677778888", BigDecimal.valueOf(2000))
         );
 
@@ -173,12 +186,9 @@ class CardServiceTest {
         when(cardRepository.findByNumberHash(DigestUtils.sha256Hex("1111222233334444"))).thenReturn(Optional.of(from));
         when(cardRepository.findByNumberHash(DigestUtils.sha256Hex("5555666677778888"))).thenReturn(Optional.of(to));
 
-        Executable transferCall = () ->
-                cardService.transfer(new CardTransferRequest(
-                        "1111222233334444",
-                        "5555666677778888",
-                        BigDecimal.valueOf(2000)
-                ));
+        Executable transferCall = () -> cardService.transfer(user.getUsername(),
+                new CardTransferRequest("1111222233334444", "5555666677778888", BigDecimal.valueOf(2000))
+        );
 
         assertThrows(InsufficientFundsException.class, transferCall);
     }
@@ -263,6 +273,53 @@ class CardServiceTest {
 
         assertThatThrownBy(() -> cardService.activateCard("1111222233334444"))
                 .isInstanceOf(CardNotFoundException.class);
+    }
 
+    @Test
+    void shouldReturnCardsByUsername() {
+        when(cardRepository.findByUser(any(User.class))).thenReturn(List.of(card));
+
+        List<CardDto> cards = cardService.getCardsByUsername("bob");
+
+        assertThat(cards)
+                .hasSize(1)
+                .allSatisfy(c -> {
+                    assertThat(c.owner()).isEqualTo("bob");
+                    assertThat(c.number()).endsWith("3456");
+                });
+
+        verify(cardRepository).findByUser(any(User.class));
+    }
+
+    @Test
+    void shouldReturnCardByNumberForUser() {
+        when(cardRepository.findByNumberHash(DigestUtils.sha256Hex("1234567890123456")))
+                .thenReturn(Optional.of(card));
+
+        CardDto dto = cardService.getCardByNumberForUser("1234567890123456", "bob");
+
+        assertThat(dto).isNotNull();
+        assertThat(dto.owner()).isEqualTo("bob");
+        assertThat(dto.number()).isEqualTo("**** **** **** 3456");
+    }
+
+    @Test
+    void shouldThrowWhenCardDoesNotBelongToUser() {
+        when(cardRepository.findByNumberHash(DigestUtils.sha256Hex("1234567890123456")))
+                .thenReturn(Optional.of(card));
+
+        assertThatThrownBy(() -> cardService.getCardByNumberForUser("1234567890123456", "alice"))
+                .isInstanceOf(SecurityException.class)
+                .hasMessage("Доступ к чужой карте запрещён");
+    }
+
+    @Test
+    void shouldThrowWhenCardNotFoundByNumberForUser() {
+        when(cardRepository.findByNumberHash(DigestUtils.sha256Hex("9999999999999999")))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> cardService.getCardByNumberForUser("9999999999999999", "bob"))
+                .isInstanceOf(CardNotFoundException.class)
+                .hasMessage("Card not found");
     }
 }

@@ -2,12 +2,19 @@ package com.bank.cardsystem.controller;
 
 import com.bank.cardsystem.dto.CardDto;
 import com.bank.cardsystem.dto.CardTransferRequest;
+import com.bank.cardsystem.entity.User;
 import com.bank.cardsystem.exception.CardNotFoundException;
+import com.bank.cardsystem.exception.DifferentUserTransferException;
+import com.bank.cardsystem.exception.InsufficientFundsException;
+import com.bank.cardsystem.repository.UserRepository;
 import com.bank.cardsystem.service.CardService;
+import com.bank.cardsystem.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -21,8 +28,10 @@ public class CardController {
 
     @PreAuthorize("hasRole('USER')")
     @GetMapping
-    public ResponseEntity<List<CardDto>> getCardsByUser(@RequestParam Long userId) {
-        List<CardDto> cards = cardService.getCardsByUserId(userId);
+    public ResponseEntity<List<CardDto>> getCardsForCurrentUser(
+            @AuthenticationPrincipal UserDetails currentUserDetails) {
+
+        List<CardDto> cards = cardService.getCardsByUsername(currentUserDetails.getUsername());
         if (cards.isEmpty()) {
             return ResponseEntity.noContent().build();
         }
@@ -31,22 +40,33 @@ public class CardController {
 
     @PreAuthorize("hasRole('USER')")
     @GetMapping("/{number}")
-    public ResponseEntity<CardDto> getCardByNumber(@PathVariable String number) {
+    public ResponseEntity<CardDto> getCardByNumberForCurrentUser(
+            @AuthenticationPrincipal UserDetails currentUserDetails,
+            @PathVariable String number) {
+
         try {
-            CardDto card = cardService.getCardByNumberDto(number);
+            CardDto card = cardService.getCardByNumberForUser(number, currentUserDetails.getUsername());
             return ResponseEntity.ok(card);
-        } catch (CardNotFoundException ex) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        } catch (CardNotFoundException e) {
+            return ResponseEntity.notFound().build();
+        } catch (DifferentUserTransferException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
     }
 
     @PreAuthorize("hasRole('USER')")
     @PostMapping("/transfer")
-    public ResponseEntity<Void> transfer(@RequestBody CardTransferRequest request) {
+    public ResponseEntity<Void> transfer(
+            @AuthenticationPrincipal UserDetails currentUserDetails,
+            @RequestBody CardTransferRequest request) {
         try {
-            cardService.transfer(request);
+            cardService.transfer(currentUserDetails.getUsername(), request);
             return ResponseEntity.ok().build();
-        } catch (IllegalArgumentException e) {
+        } catch (DifferentUserTransferException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build(); // <- добавлено
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        } catch (InsufficientFundsException e) {
             return ResponseEntity.badRequest().build();
         } catch (CardNotFoundException e) {
             return ResponseEntity.notFound().build();
