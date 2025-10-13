@@ -7,6 +7,7 @@ import com.bank.cardsystem.service.CardService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -18,6 +19,7 @@ public class CardController {
 
     private final CardService cardService;
 
+    @PreAuthorize("hasRole('USER')")
     @GetMapping
     public ResponseEntity<List<CardDto>> getCardsByUser(@RequestParam Long userId) {
         List<CardDto> cards = cardService.getCardsByUserId(userId);
@@ -27,6 +29,7 @@ public class CardController {
         return ResponseEntity.ok(cards);
     }
 
+    @PreAuthorize("hasRole('USER')")
     @GetMapping("/{number}")
     public ResponseEntity<CardDto> getCardByNumber(@PathVariable String number) {
         try {
@@ -37,6 +40,7 @@ public class CardController {
         }
     }
 
+    @PreAuthorize("hasRole('USER')")
     @PostMapping("/transfer")
     public ResponseEntity<Void> transfer(@RequestBody CardTransferRequest request) {
         try {
@@ -44,6 +48,17 @@ public class CardController {
             return ResponseEntity.ok().build();
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().build();
+        } catch (CardNotFoundException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @DeleteMapping("/{number}")
+    public ResponseEntity<Void> deleteCard(@PathVariable String number) {
+        try {
+            cardService.deleteCard(number);
+            return ResponseEntity.noContent().build();
         } catch (CardNotFoundException e) {
             return ResponseEntity.notFound().build();
         }

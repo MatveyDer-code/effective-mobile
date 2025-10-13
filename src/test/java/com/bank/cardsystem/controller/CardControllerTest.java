@@ -10,13 +10,15 @@ import org.mockito.MockitoAnnotations;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.util.List;
 
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -69,7 +71,7 @@ class CardControllerTest {
         when(cardService.getCardByNumberDto("**** **** **** 4444")).thenReturn(card1);
 
         mockMvc.perform(get("/api/cards/**** **** **** 4444"))
-                .andExpect(status().isOk()) // проверяем статус 200 OK
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.owner").value("alice"))
                 .andExpect(jsonPath("$.number").value("**** **** **** 4444"));
     }
@@ -81,5 +83,32 @@ class CardControllerTest {
 
         mockMvc.perform(get("/api/cards/9999999999999999"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void shouldDeleteCardSuccessfully() throws Exception {
+        String cardNumber = "1111222233334444";
+
+        doNothing().when(cardService).deleteCard(cardNumber);
+
+        mockMvc.perform(delete("/api/cards/{number}", cardNumber)
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNoContent());
+
+        verify(cardService, times(1)).deleteCard(cardNumber);
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenDeletingNonexistentCard() throws Exception {
+        String cardNumber = "5555666677778888";
+
+        doThrow(new CardNotFoundException("Card not found"))
+                .when(cardService).deleteCard(cardNumber);
+
+        mockMvc.perform(delete("/api/cards/{number}", cardNumber)
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNotFound());
+
+        verify(cardService, times(1)).deleteCard(cardNumber);
     }
 }
