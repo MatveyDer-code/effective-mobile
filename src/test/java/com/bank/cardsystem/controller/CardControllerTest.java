@@ -7,17 +7,18 @@ import com.bank.cardsystem.service.CardService;
 import com.bank.cardsystem.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.InjectMocks;
 import org.mockito.MockitoAnnotations;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.http.MediaType;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -93,5 +94,45 @@ class CardControllerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
         assertThat(response.getBody()).isNull();
+    }
+
+    @Test
+    @WithMockUser(username = "bob", roles = {"USER"})
+    void shouldReturnPagedCardsForCurrentUser() throws Exception {
+        Page<CardDto> page = new PageImpl<>(List.of(
+                new CardDto("**** **** **** 1111", "bob", new BigDecimal("1000"), "ACTIVE"),
+                new CardDto("**** **** **** 2222", "bob", new BigDecimal("2000"), "ACTIVE")
+        ));
+
+        when(cardService.getCardsForCurrentUser(anyString(), anyInt(), anyInt())).thenReturn(page);
+
+        mockMvc.perform(get("/api/cards/search")
+                        .param("search", "")
+                        .param("page", "0")
+                        .param("size", "10")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(2))
+                .andExpect(jsonPath("$.content[0].owner").value("bob"))
+                .andExpect(jsonPath("$.content[1].owner").value("bob"));
+
+        verify(cardService).getCardsForCurrentUser(anyString(), eq(0), eq(10));
+    }
+
+    @Test
+    @WithMockUser(username = "bob", roles = {"USER"})
+    void shouldReturnNoContentForEmptyCards() throws Exception {
+        Page<CardDto> emptyPage = new PageImpl<>(List.of());
+
+        when(cardService.getCardsForCurrentUser(anyString(), anyInt(), anyInt())).thenReturn(emptyPage);
+
+        mockMvc.perform(get("/api/cards/search")
+                        .param("search", "")
+                        .param("page", "0")
+                        .param("size", "10")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNoContent());
+
+        verify(cardService).getCardsForCurrentUser(anyString(), eq(0), eq(10));
     }
 }

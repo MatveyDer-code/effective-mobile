@@ -16,6 +16,12 @@ import org.apache.commons.codec.digest.DigestUtils;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.function.Executable;
 import org.mockito.*;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -24,8 +30,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -104,11 +109,31 @@ class CardServiceTest {
                 .user(alice)
                 .build();
 
+        SecurityContext context = mock(SecurityContext.class);
+        when(context.getAuthentication()).thenReturn(new UsernamePasswordAuthenticationToken("bob", "password"));
+        SecurityContextHolder.setContext(context);
+
         when(userRepository.findByUsername("bob")).thenReturn(Optional.of(user));
         when(userRepository.findByUsername("alice")).thenReturn(Optional.of(alice));
 
         when(cardRepository.findByUser(user)).thenReturn(List.of(card, secondCard));
         when(cardRepository.findByUser(alice)).thenReturn(List.of(aliceCard));
+    }
+
+    @Test
+    void testGetCardsForCurrentUser() {
+        when(userRepository.findByUsername("bob")).thenReturn(java.util.Optional.of(user));
+        when(cardRepository.findByUserAndNumberContaining(eq(user), eq("1234"), any(PageRequest.class)))
+                .thenReturn(new PageImpl<>(List.of(card)));
+
+        Page<CardDto> result = cardService.getCardsForCurrentUser("1234", 0, 10);
+
+        assertNotNull(result);
+        assertEquals(1, result.getContent().size());
+        assertEquals("bob", result.getContent().get(0).owner());
+        assertEquals("**** **** **** 3456", result.getContent().get(0).number());
+
+        verify(cardRepository, times(1)).findByUserAndNumberContaining(eq(user), eq("1234"), any(PageRequest.class));
     }
 
     @Test

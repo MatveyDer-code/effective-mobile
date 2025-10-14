@@ -14,6 +14,11 @@ import com.bank.cardsystem.util.CardMaskUtil;
 import com.bank.cardsystem.util.EncryptionUtil;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.apache.commons.codec.digest.DigestUtils;
 import java.math.BigDecimal;
@@ -26,6 +31,21 @@ public class CardService {
     private final CardRepository cardRepository;
 
     private final UserRepository userRepository;
+
+    public Page<CardDto> getCardsForCurrentUser(String search, int page, int size) {
+        String currentUsername = SecurityContextHolder.getContext().getAuthentication().getName();
+        User currentUser = userRepository.findByUsername(currentUsername)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
+
+        Pageable pageable = PageRequest.of(page, size);
+
+        Page<Card> cardsPage = cardRepository.findByUserAndNumberContaining(currentUser, search, pageable);
+
+        return cardsPage.map(card -> {
+            card.setNumber(EncryptionUtil.decrypt(card.getNumber()));
+            return toDto(card);
+        });
+    }
 
     public List<CardDto> getAllCardsForAdmin() {
         return cardRepository.findAll().stream()
@@ -62,16 +82,6 @@ public class CardService {
         return cardRepository.findByUser(user).stream()
                 .map(this::toDto)
                 .toList();
-    }
-
-    public CardDto getCardByNumberDto(String number) {
-        String hash = DigestUtils.sha256Hex(number);
-
-        Card card = cardRepository.findByNumberHash(hash)
-                .orElseThrow(() -> new CardNotFoundException("Card not found"));
-
-        card.setNumber(EncryptionUtil.decrypt(card.getNumber()));
-        return toDto(card);
     }
 
     public CardDto updateBalance(String number, BigDecimal amountToAdd) {
