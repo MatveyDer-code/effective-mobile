@@ -2,6 +2,7 @@ package com.bank.cardsystem.controller;
 
 import com.bank.cardsystem.dto.CardDto;
 import com.bank.cardsystem.dto.CardTransferRequest;
+import com.bank.cardsystem.entity.Card;
 import com.bank.cardsystem.exception.CardNotFoundException;
 import com.bank.cardsystem.exception.DifferentUserTransferException;
 import com.bank.cardsystem.exception.InsufficientFundsException;
@@ -141,5 +142,12 @@ public class CardController {
         } catch (SecurityException | IllegalStateException e) {
             return ResponseEntity.badRequest().build();
         }
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @PostMapping
+    public ResponseEntity<CardDto> createCard(@RequestBody Card card) {
+        CardDto created = cardService.saveCard(card);
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 }

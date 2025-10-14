@@ -8,6 +8,7 @@ import com.bank.cardsystem.repository.CardRepository;
 import com.bank.cardsystem.repository.UserRepository;
 import com.bank.cardsystem.service.UserService;
 import com.bank.cardsystem.util.EncryptionUtil;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,7 @@ import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -63,6 +65,9 @@ class SecuredEndpointsIntegrationTest {
 
     @Autowired
     private JwtUtil jwtUtil;
+
+    @Autowired
+    ObjectMapper objectMapper;
 
     private String userToken;
     private String adminToken;
@@ -197,5 +202,27 @@ class SecuredEndpointsIntegrationTest {
         mockMvc.perform(delete("/api/cards/1111222233334444")
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void adminCanCreateCard() throws Exception {
+        Card newCard = new Card();
+        newCard.setNumber("1234567812345678");
+        newCard.setOwner("bob");
+        newCard.setBalance(BigDecimal.valueOf(1000));
+        newCard.setStatus(CardStatus.ACTIVE);
+        newCard.setExpiry(LocalDate.of(2030, 12, 31));
+
+        String cardJson = objectMapper.writeValueAsString(newCard);
+
+        mockMvc.perform(post("/api/cards")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(cardJson))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.owner").value("bob"))
+                .andExpect(jsonPath("$.balance").value(1000))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.number").exists());
     }
 }
