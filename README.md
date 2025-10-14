@@ -104,12 +104,12 @@ docker-compose up --build
 # Наполнение базы тестовыми данными
 
 При старте приложения автоматически создаются тестовые пользователи и карты с помощью класса DataInitializer:
-- Пользователи:
-•	admin / пароль: admin123 — роль ADMIN
-•	vasya / пароль: vasya123 — роль USER
-- Карты пользователя vasya:
-1.	1111 2222 3333 4444 — баланс 1000
-2.	5555 6666 7777 8888 — баланс 500
+- Пользователи:  
+•	admin / пароль: admin123 — роль ADMIN  
+•	vasya / пароль: vasya123 — роль USER  
+- Карты пользователя vasya:  
+1.	1111222233334444 — баланс 1000  
+2.	5555666677778888 — баланс 500  
 
 💡 Данные сохраняются в базе данных PostgreSQL (локально или в контейнере), поэтому при повторном запуске приложения они не создаются заново.
 
@@ -119,40 +119,40 @@ docker-compose up --build
 
 В проекте реализованы следующие REST-контроллеры:
 
-1. AuthController (/api/auth)
-•	POST /login — аутентификация пользователя.
-•	Входные данные: AuthRequest { username, password }
-•	Ответ: JSON с JWT токеном.
-•	Логи: фиксируются попытка входа и успешная генерация токена.
-2. UserController (/api/users)
-•	GET /api/users — получение всех пользователей (ADMIN)
-•	GET /api/users/{id} — получение пользователя по ID (ADMIN)
-•	GET /api/users/by-username/{username} — получение пользователя по username (ADMIN)
-•	POST /api/users — создание пользователя (ADMIN)
-•	PUT /api/users/{id} — обновление пользователя (ADMIN)
-•	DELETE /api/users/{id} — удаление пользователя (ADMIN)
-•	Все действия логируются (запрос, результат)
-3. CardController (/api/cards)
-•	GET /api/cards — получение всех карт текущего пользователя (USER)
-•	GET /api/cards/{number} — получение информации по конкретной карте (USER)
-•	POST /api/cards/transfer — перевод между картами пользователя (USER)
-•	PATCH /api/cards/{number}/freeze — заморозка карты (USER)
-•	GET /api/cards/search — поиск карт пользователя с пагинацией (USER)
-•	POST /api/cards — создание карты (ADMIN)
-•	PATCH /api/cards/{number}/block — блокировка карты (ADMIN)
-•	PATCH /api/cards/{number}/activate — активация карты (ADMIN)
-•	GET /api/cards/all — просмотр всех карт (ADMIN)
-•	DELETE /api/cards/{number} — удаление карты (ADMIN)
-•	Все действия логируются (запрос, результат)
-4. Документация OpenAPI / Swagger
-•	Файл спецификации: docs/openapi.yaml (Генерируется в корне проекта после первого запуска)
-•	Swagger UI доступен по URL: http://localhost:8080/swagger-ui.html
-•	Документация содержит все endpoints, DTO и модели (UserDto, CardDto, CardTransferRequest и т.д.)
+1. AuthController (/api/auth)  
+•	POST /login — аутентификация пользователя.  
+•	Входные данные: AuthRequest { username, password }  
+•	Ответ: JSON с JWT токеном.  
+•	Логи: фиксируются попытка входа и успешная генерация токена.  
+2. UserController (/api/users)  
+•	GET /api/users — получение всех пользователей (ADMIN)  
+•	GET /api/users/{id} — получение пользователя по ID (ADMIN)  
+•	GET /api/users/by-username/{username} — получение пользователя по username (ADMIN)  
+•	POST /api/users — создание пользователя (ADMIN)  
+•	PUT /api/users/{id} — обновление пользователя (ADMIN)  
+•	DELETE /api/users/{id} — удаление пользователя (ADMIN)  
+•	Все действия логируются (запрос, результат)  
+3. CardController (/api/cards)  
+•	GET /api/cards — получение всех карт текущего пользователя (USER)  
+•	GET /api/cards/{number} — получение информации по конкретной карте (USER)  
+•	POST /api/cards/transfer — перевод между картами пользователя (USER)  
+•	PATCH /api/cards/{number}/freeze — заморозка карты (USER)  
+•	GET /api/cards/search — поиск карт пользователя с пагинацией (USER)  
+•	POST /api/cards — создание карты (ADMIN)  
+•	PATCH /api/cards/{number}/block — блокировка карты (ADMIN)  
+•	PATCH /api/cards/{number}/activate — активация карты (ADMIN)  
+•	GET /api/cards/all — просмотр всех карт (ADMIN)  
+•	DELETE /api/cards/{number} — удаление карты (ADMIN)  
+•	Все действия логируются (запрос, результат)  
+4. Документация OpenAPI / Swagger  
+•	Файл спецификации: docs/openapi.yaml (Генерируется в корне проекта после первого запуска)  
+•	Swagger UI доступен по URL: http://localhost:8080/swagger-ui.html  
+•	Документация содержит все endpoints, DTO и модели (UserDto, CardDto, CardTransferRequest и т.д.)  
 
 ⚡ Примечание: все эндпоинты защищены Spring Security + JWT. Пользователь USER видит только свои карты, ADMIN — все данные.
 
-Аутентификация
-•	Найдите эндпоинт POST /api/auth/login.
+Аутентификация  
+•	Найдите эндпоинт POST /api/auth/login.  
 •	Введите данные одного из тестовых пользователей:
 ```
 {
@@ -167,11 +167,11 @@ docker-compose up --build
      "password": "admin123"
 }
 ```
-•	Нажмите Execute, получите JWT токен.
-Вставка токена
-•	В верхнем правом углу Swagger UI нажмите кнопку Authorize.
-!!!ВАЖНО!!!
-вставлять следует только сам токен
+•	Нажмите Execute, получите JWT токен.  
+•	В верхнем правом углу Swagger UI нажмите кнопку Authorize и вставьте токен.  
+## !!!ВАЖНО!!!
+- вставлять следует только сам токен  
+- при использовании эндпоинтов, где требуется номер карты вводить его без разделителей
 
 # Заключение
 
@@ -179,3 +179,4 @@ docker-compose up --build
 Все основные требования выполнены.
 Буду рад любым комментариям и обратной связи.
 Заранее спасибо за внимание к проекту!
+
