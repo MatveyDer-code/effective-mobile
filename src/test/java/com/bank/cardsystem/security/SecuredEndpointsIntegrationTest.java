@@ -74,7 +74,7 @@ class SecuredEndpointsIntegrationTest {
                 .password("password")
                 .role(Role.USER)
                 .build();
-        bob = userRepository.saveAndFlush(bob); // <- важно saveAndFlush
+        bob = userRepository.saveAndFlush(bob);
 
         User admin = User.builder()
                 .username("admin")
@@ -90,7 +90,7 @@ class SecuredEndpointsIntegrationTest {
                 .balance(BigDecimal.valueOf(5000))
                 .status(CardStatus.ACTIVE)
                 .expiry(LocalDate.of(2030, 12, 31))
-                .user(bob) // <- bob уже сохранён
+                .user(bob)
                 .build();
         cardRepository.saveAndFlush(c1);
 

@@ -121,6 +121,30 @@ class CardServiceTest {
     }
 
     @Test
+    void shouldFreezeCardSuccessfully() {
+        User user = new User();
+        user.setId(1L);
+        user.setUsername("bob");
+
+        Card card = new Card();
+        card.setNumber("1234567890123456");
+        card.setNumberHash(DigestUtils.sha256Hex("1234567890123456"));
+        card.setStatus(CardStatus.ACTIVE);
+        card.setUser(user);
+
+        when(userRepository.findByUsername("bob")).thenReturn(Optional.of(user));
+        when(cardRepository.findByNumberHash(DigestUtils.sha256Hex("1234567890123456")))
+                .thenReturn(Optional.of(card));
+        when(cardRepository.save(any(Card.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        cardService.requestFreeze("bob", "1234567890123456");
+
+        verify(cardRepository).save(argThat(c ->
+                c.getStatus() == CardStatus.FREEZED
+        ));
+    }
+
+    @Test
     void testGetCardsForCurrentUser() {
         when(userRepository.findByUsername("bob")).thenReturn(java.util.Optional.of(user));
         when(cardRepository.findByUserAndNumberContaining(eq(user), eq("1234"), any(PageRequest.class)))

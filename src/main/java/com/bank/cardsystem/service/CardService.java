@@ -32,6 +32,26 @@ public class CardService {
 
     private final UserRepository userRepository;
 
+    public void requestFreeze(String username, String number) {
+        User currentUser = userRepository.findByUsername(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
+
+        String hash = DigestUtils.sha256Hex(number);
+        Card card = cardRepository.findByNumberHash(hash)
+                .orElseThrow(() -> new CardNotFoundException("Card not found"));
+
+        if (!card.getUser().getId().equals(currentUser.getId())) {
+            throw new SecurityException("Нельзя заморозить чужую карту");
+        }
+
+        if (card.getStatus() != CardStatus.ACTIVE) {
+            throw new IllegalStateException("Можно заморозить только активную карту");
+        }
+
+        card.setStatus(CardStatus.FREEZED);
+        cardRepository.save(card);
+    }
+
     public Page<CardDto> getCardsForCurrentUser(String search, int page, int size) {
         String currentUsername = SecurityContextHolder.getContext().getAuthentication().getName();
         User currentUser = userRepository.findByUsername(currentUsername)

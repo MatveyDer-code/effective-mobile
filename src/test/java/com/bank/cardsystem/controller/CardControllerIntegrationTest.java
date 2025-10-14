@@ -9,7 +9,6 @@ import com.bank.cardsystem.repository.CardRepository;
 import com.bank.cardsystem.repository.UserRepository;
 import com.bank.cardsystem.security.TestUtils;
 import com.bank.cardsystem.util.EncryptionUtil;
-import jakarta.transaction.Transactional;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -162,5 +161,32 @@ class CardControllerIntegrationTest {
         );
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void userCanRequestFreezeOwnCard() {
+        String cardNumber = "1111222233334444";
+
+        System.out.println("UserToken: " + userToken);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(userToken);
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        System.out.println("Headers: " + headers);
+
+        HttpEntity<Void> entity = new HttpEntity<>(headers);
+
+
+
+        ResponseEntity<Void> response = restTemplate.exchange(
+                "http://localhost:" + port + "/api/cards/" + cardNumber + "/freeze",
+                HttpMethod.PATCH,
+                entity,
+                Void.class
+        );
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        Card updatedCard = cardRepository.findByNumberHash(DigestUtils.sha256Hex(cardNumber)).get();
+        assertThat(updatedCard.getStatus()).isEqualTo(CardStatus.FREEZED);
     }
 }

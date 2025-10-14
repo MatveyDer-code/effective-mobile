@@ -127,4 +127,19 @@ public class CardController {
         }
         return ResponseEntity.ok(cards);
     }
+
+    @PatchMapping("/{number}/freeze")
+    @PreAuthorize("hasRole('USER')")
+    public ResponseEntity<Void> requestFreezeCard(
+            @AuthenticationPrincipal UserDetails currentUserDetails,
+            @PathVariable String number) {
+        try {
+            cardService.requestFreeze(currentUserDetails.getUsername(), number);
+            return ResponseEntity.ok().build();
+        } catch (CardNotFoundException e) {
+            return ResponseEntity.notFound().build();
+        } catch (SecurityException | IllegalStateException e) {
+            return ResponseEntity.badRequest().build();
+        }
+    }
 }
