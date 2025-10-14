@@ -1,0 +1,15 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/cardsdb
+    username: app
+    password: apppassword
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+  liquibase:
+    enabled: true
+
+jwt:
+  secret: your-secret-key
+  expiration: 3600000
