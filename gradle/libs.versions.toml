@@ -1,6 +1,6 @@
 [versions]
 jjwt = "0.11.5"
-springdoc = "2.6.0"
+springdoc = "2.8.13"
 commons-codec = "1.19.0"
 
 
