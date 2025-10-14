@@ -43,3 +43,4 @@ bin/
 .DS_Store
 /src/main/resources/application-dev.yml
 /docs/openapi.yaml
+logs/
