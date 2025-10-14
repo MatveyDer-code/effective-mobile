@@ -2,6 +2,7 @@ package com.bank.cardsystem.controller;
 
 import com.bank.cardsystem.dto.AuthRequest;
 import com.bank.cardsystem.security.JwtUtil;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -21,7 +22,7 @@ public class AuthController {
     private final JwtUtil jwtUtil;
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody AuthRequest request) {
+    public ResponseEntity<?> login(@Valid @RequestBody AuthRequest request) {
         String token = jwtUtil.generateToken(request.username());
         return ResponseEntity.ok(Map.of("token", token));
     }

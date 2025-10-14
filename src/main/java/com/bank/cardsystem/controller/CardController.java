@@ -3,10 +3,8 @@ package com.bank.cardsystem.controller;
 import com.bank.cardsystem.dto.CardDto;
 import com.bank.cardsystem.dto.CardTransferRequest;
 import com.bank.cardsystem.entity.Card;
-import com.bank.cardsystem.exception.CardNotFoundException;
-import com.bank.cardsystem.exception.DifferentUserTransferException;
-import com.bank.cardsystem.exception.InsufficientFundsException;
 import com.bank.cardsystem.service.CardService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -43,66 +41,39 @@ public class CardController {
             @AuthenticationPrincipal UserDetails currentUserDetails,
             @PathVariable String number) {
 
-        try {
-            CardDto card = cardService.getCardByNumberForUser(number, currentUserDetails.getUsername());
-            return ResponseEntity.ok(card);
-        } catch (CardNotFoundException e) {
-            return ResponseEntity.notFound().build();
-        } catch (DifferentUserTransferException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
+        CardDto card = cardService.getCardByNumberForUser(number, currentUserDetails.getUsername());
+        return ResponseEntity.ok(card);
     }
 
     @PreAuthorize("hasRole('USER')")
     @PostMapping("/transfer")
     public ResponseEntity<Void> transfer(
             @AuthenticationPrincipal UserDetails currentUserDetails,
-            @RequestBody CardTransferRequest request) {
-        try {
-            cardService.transfer(currentUserDetails.getUsername(), request);
-            return ResponseEntity.ok().build();
-        } catch (DifferentUserTransferException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build(); // <- добавлено
-        } catch (SecurityException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        } catch (InsufficientFundsException e) {
-            return ResponseEntity.badRequest().build();
-        } catch (CardNotFoundException e) {
-            return ResponseEntity.notFound().build();
-        }
+            @RequestBody @Valid CardTransferRequest request) {
+
+        cardService.transfer(currentUserDetails.getUsername(), request);
+        return ResponseEntity.ok().build();
     }
 
     @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{number}")
     public ResponseEntity<Void> deleteCard(@PathVariable String number) {
-        try {
-            cardService.deleteCard(number);
-            return ResponseEntity.noContent().build();
-        } catch (CardNotFoundException e) {
-            return ResponseEntity.notFound().build();
-        }
+        cardService.deleteCard(number);
+        return ResponseEntity.noContent().build();
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @PatchMapping("/{number}/block")
-    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> blockCard(@PathVariable String number) {
-        try {
-            cardService.blockCard(number);
-            return ResponseEntity.ok().build();
-        } catch (CardNotFoundException e) {
-            return ResponseEntity.notFound().build();
-        }
+        cardService.blockCard(number);
+        return ResponseEntity.ok().build();
     }
 
-    @PatchMapping("/{number}/activate")
     @PreAuthorize("hasRole('ADMIN')")
+    @PatchMapping("/{number}/activate")
     public ResponseEntity<Void> activateCard(@PathVariable String number) {
-        try {
-            cardService.activateCard(number);
-            return ResponseEntity.ok().build();
-        } catch (CardNotFoundException e) {
-            return ResponseEntity.notFound().build();
-        }
+        cardService.activateCard(number);
+        return ResponseEntity.ok().build();
     }
 
     @PreAuthorize("hasRole('ADMIN')")
@@ -134,19 +105,14 @@ public class CardController {
     public ResponseEntity<Void> requestFreezeCard(
             @AuthenticationPrincipal UserDetails currentUserDetails,
             @PathVariable String number) {
-        try {
-            cardService.requestFreeze(currentUserDetails.getUsername(), number);
-            return ResponseEntity.ok().build();
-        } catch (CardNotFoundException e) {
-            return ResponseEntity.notFound().build();
-        } catch (SecurityException | IllegalStateException e) {
-            return ResponseEntity.badRequest().build();
-        }
+
+        cardService.requestFreeze(currentUserDetails.getUsername(), number);
+        return ResponseEntity.ok().build();
     }
 
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
-    public ResponseEntity<CardDto> createCard(@RequestBody Card card) {
+    public ResponseEntity<CardDto> createCard(@RequestBody @Valid Card card) {
         CardDto created = cardService.saveCard(card);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }

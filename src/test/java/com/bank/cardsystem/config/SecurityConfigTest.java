@@ -22,7 +22,7 @@ class SecurityConfigTest {
     void shouldPermitAllOnAuthEndpoints() throws Exception {
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"bob\",\"password\":\"pass\"}"))
+                        .content("{\"username\":\"bob\",\"password\":\"password\"}"))
                 .andExpect(status().isOk());
     }
 

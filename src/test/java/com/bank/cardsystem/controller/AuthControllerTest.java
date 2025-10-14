@@ -20,7 +20,7 @@ class AuthControllerTest {
 
     @Test
     void shouldReturnTokenOnLogin() throws Exception {
-        String requestJson = "{\"username\":\"bob\",\"password\":\"pass\"}";
+        String requestJson = "{\"username\":\"bob\",\"password\":\"password\"}";
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
